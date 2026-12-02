@@ -5,6 +5,7 @@ import { hasLeadContact, invoiceReadinessError } from "@/lib/member-validation";
 import { validateEventCapacity } from "@/lib/admin-console";
 import { directoryCategory, repairDirectoryBusiness } from "@/lib/directory-quality";
 import { LoginIntroduction } from "./login-introduction";
+import { SbraMark } from "./launch/sbra-mark";
 import { CommunitySwitcher } from "./community-switcher";
 import { NetworkExplorer } from "./network-explorer";
 import { memberNavigation } from "@/lib/navigation";
@@ -1582,8 +1583,9 @@ export function SBRAApp() {
     return (
       <main className="login-screen">
         <section className="glass-panel login-card">
-          <h1 className="login-brand-lockup">
-            <img src="/collab-logo.png" alt="Collab — Your community. A wider connection." width={1254} height={1254} />
+          <h1 className="login-brand-lockup chrome">
+            <SbraMark />
+            <span>SBRA</span>
           </h1>
           <h2 className="login-heading">Your chamber. A wider business network.</h2>
           <div className="login-network"><span>Founding network</span><LogoBlock large /></div>
@@ -1598,8 +1600,9 @@ export function SBRAApp() {
       <main className="login-screen">
         {dbEnabled && <SessionBridge onSession={setSession} />}
         <section className="glass-panel login-card">
-          <h1 className="login-brand-lockup">
-            <img src="/collab-logo.png" alt="Collab — Your community. A wider connection." width={1254} height={1254} />
+          <h1 className="login-brand-lockup chrome">
+            <SbraMark />
+            <span>SBRA</span>
           </h1>
           <h2 className="login-heading">Your chamber. A wider business network.</h2>
           <p className="login-copy">{liveNote}</p>
@@ -2145,29 +2148,18 @@ function AdBanner({ ads, spanish = false }: { ads: MemberAd[]; spanish?: boolean
 
 function LogoBlock({ large = false }: { large?: boolean }) {
   if (large) {
-    // Login / hero: full horizontal SBRA wordmark.
+    // Login / hero: chrome mark with the full association name.
     return (
-      <div className="brand-logo large-logo">
-        <img
-          className="brand-logo-wordmark"
-          src="/sbra-logo.png"
-          alt="Small Business Resource Association"
-          width={313}
-          height={40}
-        />
+      <div className="brand-logo large-logo chrome-mark">
+        <SbraMark />
+        <span>Small Business Resource Association</span>
       </div>
     );
   }
-  // Compact (sidebar/header): the SBRA "A" mark in a rounded tile.
+  // Compact (sidebar/header): the chrome SBRA "A" mark in a graphite tile.
   return (
-    <div className="brand-logo">
-      <img
-        className="brand-logo-mark"
-        src="/sbra-mark.png"
-        alt="SBRA"
-        width={180}
-        height={128}
-      />
+    <div className="brand-logo chrome-mark">
+      <SbraMark />
     </div>
   );
 }
@@ -2827,10 +2819,10 @@ const BUILT_TOOLS = new Set([
 
 // Per-category color accent for the hub cards (kept within the SBRA palette).
 const categoryStyle: Record<string, { accent: string; tint: string }> = {
-  money: { accent: "#001167", tint: "rgba(0, 17, 103, 0.08)" },
-  growth: { accent: "#b81a1f", tint: "rgba(184, 26, 31, 0.08)" },
-  strategy: { accent: "#2a3a8c", tint: "rgba(42, 58, 140, 0.1)" },
-  resources: { accent: "#8a6d00", tint: "rgba(247, 215, 68, 0.22)" }
+  money: { accent: "#4aa3ea", tint: "rgba(74, 163, 234, 0.12)" },
+  growth: { accent: "#ff5a5f", tint: "rgba(224, 52, 58, 0.14)" },
+  strategy: { accent: "#c9cfd7", tint: "rgba(255, 255, 255, 0.08)" },
+  resources: { accent: "#f7d744", tint: "rgba(247, 215, 68, 0.14)" }
 };
 
 function ToolsView({
@@ -4127,7 +4119,7 @@ function BreakEvenTool({ currentBusiness }: { currentBusiness?: Business }) {
                         <td>{units.toLocaleString()}{mult === 1 ? " (break-even)" : ""}</td>
                         <td>{usd(revenue)}</td>
                         <td>{usd(totalCost)}</td>
-                        <td style={{ color: profit >= 0 ? "#1b7f5f" : "var(--coral)" }}>{profit >= 0 ? usd(profit) : `−${usd(-profit)}`}</td>
+                        <td style={{ color: profit >= 0 ? "#3ecf8e" : "var(--coral)" }}>{profit >= 0 ? usd(profit) : `−${usd(-profit)}`}</td>
                       </tr>
                     );
                   })}

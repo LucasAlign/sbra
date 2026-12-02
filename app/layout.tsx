@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Providers } from "./providers";
 import "./globals.css";
 import "./member-experience.css";
+import "./theme-chrome.css";
 
 export const metadata: Metadata = {
   title: "Collab — Your Community. A Wider Business Network.",

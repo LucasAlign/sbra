@@ -191,7 +191,7 @@ function Legend({ items }: { items: { label: string; color: string; value?: stri
   );
 }
 
-const PALETTE = ["#001167", "#4869a8", "#b81a1f", "#e0b800", "#8fa3d6", "#6b6f8a"];
+const PALETTE = ["#4aa3ea", "#e0343a", "#f7d744", "#c9cfd7", "#7d8fd6", "#6f7884"];
 
 // ---------------------------------------------------------------------------
 // Charts (inline SVG, no dependencies)

@@ -48,7 +48,7 @@
 @media (max-width: 760px) {
   .home {
     right: 14px;
-    bottom: calc(86px + env(safe-area-inset-bottom));
+    bottom: calc(112px + env(safe-area-inset-bottom));
     width: 46px;
     height: 46px;
   }

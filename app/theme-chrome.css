@@ -1,0 +1,292 @@
+/*
+ * Black / chrome finish. Loaded after globals.css and member-experience.css so
+ * these rules settle shared pieces (buttons, inputs, nav, panels) in one place.
+ */
+
+::selection {
+  color: #000;
+  background: #e9edf2;
+}
+
+/* Panels: graphite glass with a hairline highlight along the top edge */
+.glass-panel {
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Headings in the chrome display face */
+.app-shell h2,
+.login-heading {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.eyebrow,
+.section-label {
+  letter-spacing: 0.16em;
+}
+
+/* Primary actions: polished chrome with dark ink */
+.primary-button,
+.app-shell .primary-button {
+  color: #0a0b0d;
+  border: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 48%),
+    linear-gradient(180deg, #f4f6f8 0%, #c9cfd7 48%, #9da5af 52%, #dfe3e8 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.35) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.25) inset;
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.primary-button:hover,
+.primary-button:focus-visible {
+  filter: brightness(1.06);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.6),
+    0 0 22px rgba(184, 26, 31, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+}
+
+.primary-button:active {
+  transform: translateY(1px);
+}
+
+.primary-button svg,
+.primary-button .button-icon {
+  color: #0a0b0d;
+}
+
+/* Secondary actions: dark glass with a chrome hairline */
+.secondary-button,
+.ghost-button {
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.secondary-button:hover,
+.ghost-button:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Fields */
+input,
+select,
+textarea {
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #6b727c;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+:focus-visible {
+  outline-color: #e9edf2;
+}
+
+a {
+  color: #dfe4ea;
+}
+
+/* Navigation: active item becomes a chrome-rimmed graphite pill with a red tick */
+.nav-item {
+  position: relative;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.nav-item:not(.active):hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.nav-item.active,
+.app-shell .nav-item.active {
+  color: #fff;
+  background: linear-gradient(180deg, #23262c, #15171b);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: #e0343a;
+  box-shadow: 0 0 12px rgba(224, 52, 58, 0.8);
+}
+
+.mobile-nav {
+  z-index: 45 !important;
+  background: #0b0c0e !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: none !important;
+}
+
+.mobile-nav button.active {
+  color: #fff !important;
+}
+
+.mobile-nav button.active .mobile-icon {
+  color: #fff;
+  background: linear-gradient(180deg, #2a2e35, #15171b) !important;
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Sign-in toggle */
+.role-toggle button.active {
+  color: #0a0b0d;
+  background: linear-gradient(180deg, #f4f6f8 0%, #c9cfd7 48%, #9da5af 52%, #dfe3e8 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+/* Icon tiles: graphite discs with a chrome rim */
+.quick-action-icon {
+  color: #e9edf2;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.16), transparent 50%),
+    linear-gradient(160deg, #24272d, #0d0e10);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.quick-action:hover .quick-action-icon {
+  color: #ff5a5f;
+}
+
+/* Sign-in screen */
+.login-screen {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06), transparent 60%),
+    radial-gradient(circle at 50% 100%, rgba(184, 26, 31, 0.1), transparent 50%),
+    #000;
+}
+
+.login-card {
+  background: linear-gradient(165deg, rgba(24, 26, 31, 0.92), rgba(10, 11, 13, 0.94)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.login-card::before {
+  height: 2px !important;
+  background: linear-gradient(90deg, transparent, #c9cfd7 20%, #ffffff 50%, #e0343a 80%, transparent) !important;
+}
+
+.login-brand-lockup.chrome {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 4px auto 18px;
+  overflow: visible;
+}
+
+.login-brand-lockup.chrome svg {
+  width: 104px;
+  height: auto;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 16px rgba(184, 26, 31, 0.2));
+}
+
+.login-brand-lockup.chrome span {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  background: var(--chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Brand marks rendered as SVG in place of the old raster logos */
+.brand-logo.chrome-mark {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.14), transparent 50%),
+    linear-gradient(160deg, #1d2025, #0a0b0d);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.brand-logo.chrome-mark svg {
+  width: 74%;
+  height: auto;
+}
+
+.brand-logo.large-logo.chrome-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  box-shadow: none;
+}
+
+.brand-logo.large-logo.chrome-mark svg {
+  width: 30px;
+}
+
+.brand-logo.large-logo.chrome-mark span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+/* Scrollbars */
+* {
+  scrollbar-color: #2c3036 transparent;
+}
+
+/* Selected tabs, chips and toggles: chrome with dark ink (replaces navy/blue fills) */
+.tool-chip.active,
+.doc-tab.active,
+.admin-tab.active,
+.admin-filter button.active,
+.crm-view-tabs button.active,
+.range-toggle button.active,
+.rating-dot.active,
+.view-switch button[aria-pressed="true"],
+.app-shell .view-switch button[aria-pressed="true"],
+.toggle-chip.active,
+.category-chip.active,
+.sponsor-controls button.active,
+.support-buttons button.active,
+.mobile-more-menu button.active {
+  color: #0a0b0d !important;
+  border-color: transparent !important;
+  background: linear-gradient(180deg, #f4f6f8 0%, #c9cfd7 48%, #9da5af 52%, #dfe3e8 100%) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Small filled badges, avatars and date tiles: graphite with a chrome hairline */
+.app-shell .avatar,
+.app-shell .impact-avatar,
+.attendance-date,
+.result-tile.accent {
+  color: #fff;
+  background: linear-gradient(160deg, #2a2e35, #111316) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
