@@ -6,6 +6,7 @@ import { validateEventCapacity } from "@/lib/admin-console";
 import { directoryCategory, repairDirectoryBusiness } from "@/lib/directory-quality";
 import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
+import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { CommunitySwitcher } from "./community-switcher";
 import { NetworkExplorer } from "./network-explorer";
 import { memberNavigation } from "@/lib/navigation";
@@ -542,6 +543,7 @@ export function SBRAApp() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginRole, setLoginRole] = useState<UserRole>("member");
+  const garyActionRef = useRef<((name: string, input: Record<string, unknown>) => string) | undefined>(undefined);
   const [activeView, setActiveView] = useState<ViewKey>("community");
   const [adminInitialTab, setAdminInitialTab] = useState<AdminTab | undefined>();
   // When a home-page quick link opens a specific tool, we stash its id here and
@@ -756,6 +758,15 @@ export function SBRAApp() {
       window.removeEventListener("hashchange", restoreLocation);
     };
   }, [role]);
+
+  useEffect(() => {
+    const onGaryAction = (event: Event) => {
+      const detail = (event as CustomEvent<GaryActionDetail>).detail;
+      detail.result = garyActionRef.current?.(detail.name, detail.input);
+    };
+    window.addEventListener(GARY_ACTION_EVENT, onGaryAction);
+    return () => window.removeEventListener(GARY_ACTION_EVENT, onGaryAction);
+  }, []);
 
   useEffect(() => {
     if (!clientReady || !role) return;
@@ -1578,6 +1589,102 @@ export function SBRAApp() {
     setLiveProfile(null);
     setAdminNote("Demo data reset to the original seed.");
   }
+
+  // Ask Gary carries out app actions through this handler (see components/gary).
+  garyActionRef.current = (name, input) => {
+    if (name === "__context") {
+      const now = Date.now();
+      const myBusiness = currentMember ? businesses.find((b) => b.id === currentMember.businessId) : undefined;
+      const received = currentMember ? referrals.filter((r) => r.receiverId === currentMember.id) : [];
+      const sent = currentMember ? referrals.filter((r) => r.giverId === currentMember.id) : [];
+      return JSON.stringify({
+        signedIn: Boolean(role),
+        role,
+        screen: activeView,
+        community: activeOrganization.name,
+        member: role && currentMember ? {
+          name: currentMember.name,
+          title: currentMember.title,
+          business: myBusiness ? { id: myBusiness.id, name: myBusiness.name, category: myBusiness.category, services: myBusiness.servicesOffered, referralsWanted: myBusiness.referralsWanted, hasMemberOffer: Boolean(myBusiness.memberOffer) } : null
+        } : null,
+        referrals: role ? {
+          receivedAwaitingUpdate: received.filter((r) => r.status === "sent").length,
+          received: received.length,
+          sent: sent.length,
+          won: sent.filter((r) => r.status === "won").length,
+          points: sent.reduce((n, r) => n + referralPointsForStatus(r.status), 0)
+        } : null,
+        upcomingEvents: events
+          .filter((e) => e.status !== "canceled" && (e.endsAt ?? e.startsAt) >= now)
+          .sort((a, b) => a.startsAt - b.startsAt)
+          .slice(0, 5)
+          .map((e) => ({
+            id: e.id,
+            title: e.title,
+            starts: new Date(e.startsAt).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+            venue: e.venueName,
+            cost: e.cost ? `$${e.cost}` : "Free",
+            myRsvp: rsvps.find((r) => r.eventId === e.id && r.memberId === currentMember?.id)?.status ?? null
+          })),
+        memberOffers: businesses.filter((b) => b.memberOffer).length,
+        directorySize: businesses.length
+      });
+    }
+    if (!role) return "The member isn't signed in yet. The sign-in screen is open; once they sign in you can help them from there.";
+    const businessById = (id: unknown) => businesses.find((b) => b.id === id);
+    switch (name) {
+      case "navigate": {
+        const target = String(input.view) as ViewKey;
+        selectNav(target);
+        return `Opened ${viewTitles[target] ?? target}.`;
+      }
+      case "search_directory": {
+        const query = String(input.query ?? "");
+        const matches = businesses
+          .filter((b) => matchesSearch(`${b.name} ${b.category} ${b.servicesOffered} ${b.referralsWanted} ${b.description} ${b.city}`, query))
+          .slice(0, 8)
+          .map((b) => ({ id: b.id, name: b.name, category: b.category, services: b.servicesOffered, referralsWanted: b.referralsWanted, memberOffer: b.memberOffer ?? null, contacts: (membersByBusiness.get(b.id) ?? []).map((m) => m.name) }));
+        return matches.length ? JSON.stringify(matches) : "No businesses matched. Try a broader term.";
+      }
+      case "open_business": {
+        const business = businessById(input.business_id);
+        if (!business) return "No business with that id. Search the directory first.";
+        openBusiness(business);
+        return `Opened ${business.name}'s profile.`;
+      }
+      case "start_referral": {
+        if (input.business_id) {
+          const business = businessById(input.business_id);
+          if (!business) return "No business with that id. Search the directory first.";
+          if (business.id === currentMember?.businessId) return "That's the member's own business; they can't refer to themselves.";
+          openReferralForBusiness(business);
+          return `Opened a referral draft to ${business.name}. The member reviews and sends it.`;
+        }
+        openReferralComposer();
+        return "Opened a blank referral form.";
+      }
+      case "draft_post": {
+        const category = (postCategories as readonly string[]).includes(String(input.category)) ? String(input.category) : "General";
+        changeView("community");
+        setPostCategory(category);
+        setPostDraft(String(input.text ?? ""));
+        setComposerOpen(true);
+        return "Opened the post composer with the draft. The member reviews and posts it.";
+      }
+      case "rsvp_event": {
+        const event = events.find((e) => e.id === input.event_id);
+        if (!event) return "No event with that id.";
+        setEventRsvp(event.id, input.status as RsvpStatus);
+        return `RSVP for ${event.title} set to ${String(input.status)}.`;
+      }
+      case "open_tool": {
+        openToolFromHome(String(input.tool_id));
+        return "Opened the tool.";
+      }
+      default:
+        return `Unknown action ${name}.`;
+    }
+  };
 
   if (!clientReady || authLoading) {
     return (

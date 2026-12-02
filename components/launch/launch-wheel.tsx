@@ -92,7 +92,7 @@ export const launchCategories: LaunchCategory[] = [
 const RADIUS = 0.39; // fraction of wheel size
 const REACH = 0.42; // proximity falloff, fraction of wheel size
 
-export function LaunchWheel({ onLaunch }: { onLaunch: (category: LaunchCategory) => void }) {
+export function LaunchWheel({ onLaunch, onAskGary }: { onLaunch: (category: LaunchCategory) => void; onAskGary: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -159,9 +159,15 @@ export function LaunchWheel({ onLaunch }: { onLaunch: (category: LaunchCategory)
           </div>
 
           <div className={styles.core}>
-            <SbraMark className={styles.mark} />
+            <button type="button" className={styles.gary} onClick={onAskGary} aria-label="Ask Gary, your SBRA guide">
+              <span className={styles.garyHalo} aria-hidden />
+              <SbraMark className={styles.mark} />
+            </button>
             <h1 className={styles.wordmark}>SBRA</h1>
             <p className={styles.tagline}>Be Better. Grow Faster.</p>
+            <button type="button" className={styles.askPill} onClick={onAskGary} tabIndex={-1}>
+              <span aria-hidden /> Ask Gary
+            </button>
           </div>
 
           <nav aria-label="SBRA categories">
