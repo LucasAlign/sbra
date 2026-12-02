@@ -509,3 +509,12 @@
   border-color: rgba(224, 52, 58, 0.5);
   color: #ff8a8e;
 }
+
+.suggestions .signIn {
+  justify-content: center;
+  text-align: center;
+  font-weight: 600;
+  color: #0b0c0e;
+  background: linear-gradient(180deg, #f4f6f8, #b9c0c8);
+  border-color: transparent;
+}

@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { isBackendEnabled } from "@/lib/backend";
 import { searchLibrary } from "@/lib/gary/knowledge";
 import { GARY_RECAP_PROMPT, GARY_SYSTEM_PROMPT } from "@/lib/gary/prompt";
 import { SERVER_TOOLS, garyTools, type GaryAction, type GaryToolResult } from "@/lib/gary/tools";
@@ -29,7 +31,22 @@ const MAX_SERVER_ROUNDS = 6;
 const MAX_MESSAGES = 200;
 const MAX_BODY_BYTES = 900_000;
 
-// Light per-IP throttle so an open endpoint can't run up the API bill.
+/**
+ * Ask Gary is members-only. With the live backend the Auth.js session is
+ * required here, so signed-out requests never reach the model. Seed mode has
+ * no server-side accounts (its sign-in lives in the browser), so there the
+ * panel's sign-in prompt is the only gate; set GARY_SEED_MODE=off to turn the
+ * endpoint off entirely in a public seed-mode deployment.
+ */
+async function caller(): Promise<{ id: string } | null> {
+  if (isBackendEnabled()) {
+    const session = await auth().catch(() => null);
+    return session?.user?.id ? { id: session.user.id } : null;
+  }
+  return process.env.GARY_SEED_MODE === "off" ? null : { id: "seed" };
+}
+
+// Per-caller throttle so one account (or, in seed mode, one IP) can't run up the API bill.
 const hits = new Map<string, number[]>();
 function throttled(ip: string) {
   const now = Date.now();
@@ -165,8 +182,10 @@ export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     return errorJson("Ask Gary isn't connected yet. Add an ANTHROPIC_API_KEY to the app's environment to turn him on.", 503);
   }
+  const who = await caller();
+  if (!who) return errorJson("Sign in to talk to Gary.", 401);
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (throttled(ip)) return errorJson("Let's slow down a little. Try again in a few minutes.", 429);
+  if (throttled(who.id === "seed" ? `ip:${ip}` : `user:${who.id}`)) return errorJson("Let's slow down a little. Try again in a few minutes.", 429);
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return errorJson("This conversation has gotten too long to send. Try again in a moment.", 413);

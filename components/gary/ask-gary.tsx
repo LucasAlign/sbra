@@ -5,9 +5,10 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { GaryEvent } from "@/app/api/gary/route";
 import type { GaryAction, GaryToolResult } from "@/lib/gary/tools";
 import { SbraMark } from "../launch/sbra-mark";
+import { checkSignedIn } from "./access";
 import { dispatchGaryAction } from "./actions";
 import { chooseRef, clickRef, fillRef, readScreen } from "./screen";
-import { clearStore, emptyStore, loadStore, needsRecap, saveStore, transcriptOf, type Entry, type GaryStore } from "./store";
+import { emptyStore, loadStore, needsRecap, saveStore, transcriptOf, type Entry, type GaryStore } from "./store";
 import styles from "./ask-gary.module.css";
 
 type Message = Anthropic.Beta.BetaMessageParam;
@@ -54,18 +55,29 @@ function renderReply(text: string): ReactNode {
   });
 }
 
+/** The app's context when it's open; on the home wheel the app isn't mounted, so there's only the screen. */
 function readAppContext(): AppContext {
   try {
     return JSON.parse(dispatchGaryAction("__context", {}) ?? "") as AppContext;
   } catch {
-    return { signedIn: false, screen: "home (category wheel)" };
+    return { signedIn: true, screen: "home (category wheel)" };
   }
 }
 
-const keyFor = (context: AppContext) => (context.member?.name ? context.member.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "guest");
+const LAST_KEY = "sbra.gary.v1.__member";
+
+/** Which member's memory to use. On the home wheel the member isn't known, so reuse the last one. */
+function keyFor(context: AppContext) {
+  const name = context.member?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  try {
+    if (name) window.localStorage.setItem(LAST_KEY, name);
+    return name || window.localStorage.getItem(LAST_KEY) || "member";
+  } catch {
+    return name || "member";
+  }
+}
 
 function suggestionsFor(context: AppContext, store: GaryStore): string[] {
-  if (!context.signedIn) return ["What is SBRA all about?", "How does the Breakfast Referral Club work?", "Show me the member directory", "How do I get more referrals?"];
   const list: string[] = [];
   if (store.memories.length || store.recaps.length) list.push("Let's pick up where we left off");
   if (context.referrals?.receivedAwaitingUpdate) list.push("Help me update the referral that's waiting on me");
@@ -87,15 +99,16 @@ export function AskGary({
   onEnterApp: (view: string) => void;
   onGoHome: () => void;
 }) {
-  const [key, setKey] = useState<string | null>(null);
   const [store, setStore] = useState<GaryStore>(emptyStore);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [working, setWorking] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** null while checking; Gary only talks to signed-in members. */
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const storeRef = useRef(store);
-  const keyRef = useRef(key);
+  const keyRef = useRef<string | null>(null);
   const streamingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -106,30 +119,33 @@ export function AskGary({
     if (keyRef.current) saveStore(keyRef.current, storeRef.current);
   }, []);
 
-  /** Load the right member's memory; a guest conversation carries over on sign-in. */
+  /** Load the signed-in member's conversation and memory. */
   const syncMember = useCallback(() => {
     const context = readAppContext();
     const next = keyFor(context);
     if (next !== keyRef.current) {
-      let loaded = loadStore(next);
-      if (keyRef.current === "guest" && next !== "guest" && !loaded.history.length && storeRef.current.history.length) {
-        loaded = { ...storeRef.current, memories: [...loaded.memories, ...storeRef.current.memories] };
-        clearStore("guest");
-      }
+      const loaded = loadStore(next);
       keyRef.current = next;
       storeRef.current = loaded;
-      setKey(next);
       setStore(loaded);
-      saveStore(next, loaded);
     }
     return context;
   }, []);
 
   useEffect(() => {
     if (!open) return;
-    const context = syncMember();
-    setSuggestions(suggestionsFor(context, storeRef.current));
-    window.setTimeout(() => inputRef.current?.focus(), 60);
+    let cancelled = false;
+    setSignedIn(null);
+    void checkSignedIn().then((ok) => {
+      if (cancelled) return;
+      setSignedIn(ok);
+      if (!ok) return;
+      setSuggestions(suggestionsFor(syncMember(), storeRef.current));
+      window.setTimeout(() => inputRef.current?.focus(), 60);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, syncMember]);
 
   useEffect(() => {
@@ -232,6 +248,10 @@ export function AskGary({
       response = await fetch("/api/gary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     } catch {
       return { type: "error", error: "Couldn't reach Gary. Check your connection and try again." };
+    }
+    if (response.status === 401) {
+      setSignedIn(false);
+      return { type: "error", error: "Sign in to talk to Gary." };
     }
     if (!response.body || !response.headers.get("content-type")?.includes("ndjson")) {
       try {
@@ -365,13 +385,37 @@ export function AskGary({
             <h2>Ask Gary</h2>
             <p>{working ? "Working in the app…" : busy ? "Thinking…" : "Gary Seibert · your SBRA guide"}</p>
           </div>
-          <button type="button" className={styles.headerButton} onClick={() => setShowMemory((v) => !v)} aria-pressed={showMemory}>
-            Memory{store.memories.length ? ` · ${store.memories.length}` : ""}
-          </button>
+          {signedIn && (
+            <button type="button" className={styles.headerButton} onClick={() => setShowMemory((v) => !v)} aria-pressed={showMemory}>
+              Memory{store.memories.length ? ` · ${store.memories.length}` : ""}
+            </button>
+          )}
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close">×</button>
         </header>
 
-        {showMemory ? (
+        {signedIn !== true ? (
+          <div className={styles.thread}>
+            {signedIn === false && (
+              <div className={styles.welcome}>
+                <SbraMark className={styles.welcomeMark} />
+                <h3>Sign in to talk to Gary</h3>
+                <p>Ask Gary is for SBRA members. Sign in and he'll pick up right where you left off, with your referrals, events and goals in mind.</p>
+                <div className={styles.suggestions}>
+                  <button
+                    type="button"
+                    className={styles.signIn}
+                    onClick={() => {
+                      onClose();
+                      onEnterApp("home");
+                    }}
+                  >
+                    Sign in
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : showMemory ? (
           <div className={styles.memory}>
             <h3>What Gary remembers about you</h3>
             <p>Gary saves notes as you talk so he can pick up where you left off. Remove anything you'd rather he forget.</p>
@@ -417,7 +461,7 @@ export function AskGary({
           </div>
         )}
 
-        <form
+        {signedIn && <form
           className={styles.composer}
           onSubmit={(e) => {
             e.preventDefault();
@@ -441,7 +485,7 @@ export function AskGary({
           <button type="submit" disabled={busy || !draft.trim()} aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-        </form>
+        </form>}
       </aside>
     </div>
   );
