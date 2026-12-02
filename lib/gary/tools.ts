@@ -108,8 +108,59 @@ export const garyTools: Anthropic.Beta.BetaTool[] = [
     description: `Open one of the business tools. Tools: ${Object.entries(GARY_TOOL_IDS).map(([k, v]) => `${k} (${v})`).join("; ")}.`,
     input_schema: obj({ tool_id: { type: "string", enum: Object.keys(GARY_TOOL_IDS) } }, ["tool_id"]),
     strict: true
+  },
+
+  // Memory: durable notes about the member, kept across conversations.
+  {
+    name: "remember",
+    description:
+      "Save a lasting note about the member so you remember it in future conversations: goals, challenges, business details, preferences, people or businesses they mention, commitments you agreed on. One fact per call, written as a short third-person note. Don't save passwords, account numbers or other sensitive data, and don't save things already in app_context.",
+    input_schema: obj({ note: { type: "string", description: "e.g. 'Wants to grow commercial accounts in Wyomissing this year'" } }, ["note"]),
+    strict: true
+  },
+  {
+    name: "forget",
+    description: "Delete a saved note (ids are in app_context.memories) when it is wrong, outdated, or the member asks you to forget it.",
+    input_schema: obj({ memory_id: { type: "string" } }, ["memory_id"]),
+    strict: true
+  },
+
+  // Screen: see and operate whatever page the member is on.
+  {
+    name: "read_screen",
+    description:
+      "See what the member is looking at right now: the page heading, any open dialog, the visible text, and the interactive elements (buttons, links, fields, dropdowns) with refs you can pass to click, fill and choose. Call it when the member refers to something on screen, before operating a page, and after acting to check the result. Refs change every time you read the screen.",
+    input_schema: obj({}, []),
+    strict: true
+  },
+  {
+    name: "click",
+    description:
+      "Click a button, link, tab or checkbox by ref from read_screen. Clicks that send, post, submit, approve, delete, remove, reset or sign out need the member's go-ahead: ask first, then call with confirmed true.",
+    input_schema: obj(
+      {
+        ref: { type: "string" },
+        confirmed: { type: "boolean", description: "True only after the member agreed to this specific action" }
+      },
+      ["ref", "confirmed"]
+    ),
+    strict: true
+  },
+  {
+    name: "fill",
+    description: "Type into a text field or text area by ref from read_screen, replacing what is there.",
+    input_schema: obj({ ref: { type: "string" }, text: { type: "string" } }, ["ref", "text"]),
+    strict: true
+  },
+  {
+    name: "choose",
+    description: "Pick an option in a dropdown by ref from read_screen. Pass the option's visible text.",
+    input_schema: obj({ ref: { type: "string" }, option: { type: "string" } }, ["ref", "option"]),
+    strict: true
   }
 ];
+// Streaming requests send these tools without eager_input_streaming: their
+// inputs are short, and strict mode keeps the API validating them.
 
 /** What the browser sends back after carrying out client tools. */
 export type GaryToolResult = { tool_use_id: string; content: string; is_error?: boolean };

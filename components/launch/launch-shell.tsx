@@ -53,7 +53,7 @@ export function LaunchShell({ children }: { children: ReactNode }) {
       ) : (
         <>
           {children}
-          <div className={styles.dock}>
+          <div className={styles.dock} data-gary-ui>
             <button type="button" className={styles.home} onClick={goHome} aria-label="Back to SBRA home" title="SBRA home">
               <svg viewBox="0 0 24 24" aria-hidden>
                 <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
