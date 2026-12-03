@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { hasLeadContact, invoiceReadinessError } from "@/lib/member-validation";
 import { validateEventCapacity } from "@/lib/admin-console";
 import { directoryCategory, repairDirectoryBusiness } from "@/lib/directory-quality";
 import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
-import { CommunitySwitcher } from "./community-switcher";
+import { LiveFeed } from "./live/live-feed";
+import { MemberAdBanner, type MemberAd } from "./live/member-ad";
+import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
-import { memberNavigation } from "@/lib/navigation";
 import {
   createLiveComment,
   createLiveEvent,
@@ -38,7 +39,7 @@ import type { Session } from "next-auth";
 import { signIn as authSignIn, signOut as authSignOut, useSession } from "next-auth/react";
 import * as backendActions from "@/app/actions";
 import { loadTool, saveTool, downloadToolData, importToolData, previewToolData, TOOL_KEYS, type ImportPreview } from "@/lib/tool-storage";
-import { APP_KEYS, membersKey, businessesKey, loadCollection, saveCollection, loadValue, saveValue, clearValue, clearAppData } from "@/lib/app-storage";
+import { APP_KEYS, membersKey, businessesKey, loadCollection, loadCollectionWithSeed, saveCollection, loadValue, saveValue, clearValue, clearAppData } from "@/lib/app-storage";
 import { parseRosterFile } from "@/lib/importers";
 import { normalizeCrmStore } from "@/lib/crm";
 import { nationwideSeed, nationwideCommunities, showcaseMember, showcaseAdmin, demoToolSamples, demoCrmStore } from "@/lib/nationwide-demo";
@@ -83,6 +84,7 @@ import {
   type Member,
   type MembershipTier,
   type PostAttachment,
+  type ReactionType,
   type Reaction,
   type Referral,
   type ReferralKind,
@@ -229,22 +231,25 @@ type GlobalSearchResult = {
 
 const memberFields: MemberTextField[] = ["name", "title", "email", "phone", "bio"];
 
-type NavItem = { key: ViewKey; label: string; count: string; icon: ViewKey; adminOnly?: boolean };
+type NavItem = { key: ViewKey; label: string; short?: string; count: string; icon: ViewKey; adminOnly?: boolean };
+
+// The sidebar's main sections are the home wheel's categories, with the wheel's icons.
+const wheelIcons = new Map<ViewKey, ReactNode>(launchCategories.map((category) => [category.view, category.icon]));
 
 const navItems: NavItem[] = [
-  { key: "community", label: "Home", count: "12", icon: "community" },
+  { key: "community", label: "SBRA Live", short: "Live", count: "12", icon: "community" },
   { key: "directory", label: "Directory", count: "Members", icon: "directory" },
-  { key: "opportunities", label: "Opportunities", count: "Requests & offers", icon: "community" },
+  { key: "opportunities", label: "Instant Savings", short: "Savings", count: "Requests & offers", icon: "community" },
   { key: "referrals", label: "Connections", count: "Referrals", icon: "referrals" },
   { key: "events", label: "Events", count: "Mingles", icon: "events" },
-  { key: "learn", label: "Learn", count: String(sbraPodcastEpisodes.length + sbraArticles.length), icon: "learn" },
+  { key: "learn", label: "Library", count: String(sbraPodcastEpisodes.length + sbraArticles.length), icon: "learn" },
   { key: "tools", label: "Tools", count: "Kit", icon: "tools" },
   { key: "support", label: "Support", count: String(sbraSupportResources.length), icon: "support" },
   { key: "profile", label: "Profile", count: "You", icon: "profile" },
   { key: "admin", label: "Manage community", count: "Admin", icon: "admin", adminOnly: true }
 ];
 
-const primaryNavKeys: ViewKey[] = memberNavigation.map(item => item.key);
+const primaryNavKeys: ViewKey[] = launchCategories.map((category) => category.view);
 
 // Business Tools hub. Skeleton only for now: each tool renders a placeholder
 // detail panel; the real calculators/generators get built in later per tool.
@@ -405,9 +410,7 @@ const toolCategories: ToolCategory[] = [
 
 // Every member tool, flattened across categories — surfaced as a full toolkit
 // strip on the community home page so members can reach any tool in one click.
-const allTools: ToolDef[] = toolCategories.flatMap((category) => category.tools);
 
-type MemberAd = { sponsor: string; headline: string; copy: string; action: string; logo: string; tone: string };
 
 const mockAds: MemberAd[] = [
   {
@@ -565,7 +568,7 @@ export function SBRAApp() {
     persistLocal ? loadCollection(businessesKey(activeOrganizationId), businessSeed).map(repairDirectoryBusiness) : businessSeed
   );
   const [posts, setPosts] = useState<CommunityPost[]>(() =>
-    persistLocal ? loadCollection(APP_KEYS.posts, communityPosts) : communityPosts
+    persistLocal ? loadCollectionWithSeed(APP_KEYS.posts, communityPosts) : communityPosts
   );
   const [requests, setRequests] = useState<SupportRequest[]>(() =>
     persistLocal ? loadCollection(APP_KEYS.requests, supportRequests) : supportRequests
@@ -578,7 +581,7 @@ export function SBRAApp() {
   const [memberNotice, setMemberNotice] = useState("");
   const [referralDraft, setReferralDraft] = useState<ReferralDraft>(emptyReferralDraft);
   const [events, setEvents] = useState<CommunityEvent[]>(() =>
-    persistLocal ? loadCollection(APP_KEYS.events, eventSeed) : eventSeed
+    persistLocal ? loadCollectionWithSeed(APP_KEYS.events, eventSeed) : eventSeed
   );
   const [rsvps, setRsvps] = useState<Rsvp[]>(() =>
     persistLocal ? loadCollection(APP_KEYS.rsvps, rsvpSeed) : rsvpSeed
@@ -1154,22 +1157,20 @@ export function SBRAApp() {
     setComposerOpen(false);
   }
 
-  function toggleReaction(postId: string) {
+  /** One reaction per member per post: picking the same type again removes it, another type replaces it. */
+  function toggleReaction(postId: string, type: ReactionType = "celebrate") {
     if (!currentMember) return;
     const memberId = currentMember.id;
     if (liveServices && liveProfile) {
-      void toggleLiveReaction(postId, memberId, "celebrate");
+      void toggleLiveReaction(postId, memberId, type);
       return;
     }
     if (dbEnabled) void backendActions.toggleReaction(postId, memberId);
     setReactions((records) => {
-      const existing = records.find(
-        (reaction) => reaction.postId === postId && reaction.memberId === memberId && reaction.type === "celebrate"
-      );
-      if (existing) {
-        return records.filter((reaction) => reaction.id !== existing.id);
-      }
-      return [...records, { id: `rx-${Date.now()}`, postId, memberId, type: "celebrate" }];
+      const existing = records.find((reaction) => reaction.postId === postId && reaction.memberId === memberId);
+      const others = records.filter((reaction) => reaction !== existing);
+      if (existing?.type === type) return others;
+      return [...others, { id: `rx-${Date.now()}`, postId, memberId, type }];
     });
   }
 
@@ -1545,12 +1546,12 @@ export function SBRAApp() {
     const seedBusinesses = demo?.businesses ?? (latino ? latinoBusinessSeed : businessSeed);
     const seedMembers = demo?.members ?? (latino ? latinoMemberSeed : memberSeed);
     setActiveOrganizationId(organizationId);
-    setPosts(persistLocal ? loadCollection(collectionKey(APP_KEYS.posts, organizationId), demo?.posts ?? communityPosts) : demo?.posts ?? communityPosts);
+    setPosts(persistLocal ? loadCollectionWithSeed(collectionKey(APP_KEYS.posts, organizationId), demo?.posts ?? communityPosts) : demo?.posts ?? communityPosts);
     setComments(persistLocal ? loadCollection(collectionKey(APP_KEYS.comments, organizationId), demo?.comments ?? commentSeed) : demo?.comments ?? commentSeed);
     setReactions(persistLocal ? loadCollection(collectionKey(APP_KEYS.reactions, organizationId), demo?.reactions ?? reactionSeed) : demo?.reactions ?? reactionSeed);
     setRequests(persistLocal ? loadCollection(collectionKey(APP_KEYS.requests, organizationId), demo?.requests ?? supportRequests) : demo?.requests ?? supportRequests);
     setReferrals(persistLocal ? loadCollection(collectionKey(APP_KEYS.referrals, organizationId), demo?.referrals ?? referralSeed) : demo?.referrals ?? referralSeed);
-    setEvents(persistLocal ? loadCollection(collectionKey(APP_KEYS.events, organizationId), demo?.events ?? eventSeed) : demo?.events ?? eventSeed);
+    setEvents(persistLocal ? loadCollectionWithSeed(collectionKey(APP_KEYS.events, organizationId), demo?.events ?? eventSeed) : demo?.events ?? eventSeed);
     setRsvps(persistLocal ? loadCollection(collectionKey(APP_KEYS.rsvps, organizationId), demo?.rsvps ?? rsvpSeed) : demo?.rsvps ?? rsvpSeed);
     // Restore this org's locally persisted roster (admin edits) if present.
     setBusinesses(persistLocal ? loadCollection(businessesKey(organizationId), seedBusinesses).map(repairDirectoryBusiness) : seedBusinesses);
@@ -1815,8 +1816,6 @@ export function SBRAApp() {
           </div>
         </div>
 
-        <CommunitySwitcher communities={communityOrganizations.filter(item => item.status === "active")} value={activeView === "explore" ? "network" : activeOrganizationId} onChange={id => id === "network" ? selectNav("explore") : selectOrganization(id)} />
-        <small>{activeView === "explore" ? "Discover participating organizations" : activeOrganization.name}</small>
 
         <nav className="nav-list" aria-label="Primary">
           {sidebarNav.map((item) => (
@@ -1950,12 +1949,6 @@ export function SBRAApp() {
           )}
         </header>
 
-        {activeView === "community" && <section className="glass-panel nationwide-demo-banner" aria-label="Nationwide demo">
-          <div><strong>Nationwide showcase · fictional activity</strong><p>{nationalDemo ? `${nationalDemo.name} · ${nationalDemo.city}. Browse local activity, RSVP, or try the business tools as a sample member.` : "Explore 10 fictional networks with local businesses, events, referrals, and ready-to-use tool examples."}</p></div>
-          <button className="secondary-button" onClick={() => { selectOrganization("demo-boston"); setActiveView("community"); }}>Start demo tour</button>
-          <button className="secondary-button" onClick={() => selectNav("explore")}>Explore networks</button>
-          <button className="secondary-button" onClick={() => { if (!nationalDemo) selectOrganization("demo-boston"); selectNav("tools"); }}>Try business tools</button>
-        </section>}
         {brand.directoryOnly && <label className="directory-language">Language / Idioma
           <select aria-label="Language / Idioma" value={brand.spanish ? "es" : "en"} onChange={(event) => setPreferences((current) => ({ ...current, directoryLanguage: event.target.value === "es" ? "es" : "en" }))}>
             <option value="en">English</option><option value="es">Español</option>
@@ -1973,76 +1966,56 @@ export function SBRAApp() {
           </section>
         )}
 
-        {!brand.directoryOnly && !nationalDemo && activeView !== "explore" && <AdBanner ads={mockAds} spanish={brand.spanish} />}
+        {!brand.directoryOnly && !nationalDemo && activeView !== "explore" && <MemberAdBanner ads={mockAds} spanish={brand.spanish} />}
         {activeView === "explore" && <NetworkExplorer demo memberIds={communityOrganizations.map(item => item.id)} onOpen={selectOrganization} />}
         {activeView === "opportunities" && !brand.directoryOnly && <section className="glass-panel opportunity-board"><p className="eyebrow">{activeOrganization.shortName} · Member offers</p><h3>Opportunities in your community</h3><p>Find an offer from a member business or ask your community for help.</p><button className="primary-button" onClick={() => { setPostCategory("Question"); setComposerOpen(true); selectNav("community"); }}>Ask the community</button><div className="opportunity-grid">{businesses.filter(business => business.memberOffer).map(business => <article key={business.id}><small>{activeOrganization.shortName} · Member offer</small><h3>{business.name}</h3><p>{business.memberOffer}</p><button className="secondary-button" onClick={() => openBusiness(business)}>View business</button></article>)}</div>{!businesses.some(business => business.memberOffer) && <p>No member offers yet.</p>}</section>}
 
         {!brand.directoryOnly && activeView === "community" && (
-          <CommunityView
-            events={events}
-            onViewReferrals={() => selectNav("referrals")}
+          <LiveFeed
             posts={feedPosts}
+            events={events}
             referrals={referrals}
-            memberById={memberById}
-            businessById={businessById}
+            businesses={businesses}
             reactions={reactions}
             comments={comments}
             currentMemberId={currentMember?.id ?? ""}
+            currentName={currentMember?.name ?? ""}
+            currentBusiness={currentBusiness?.name}
             openComments={openComments}
             commentDrafts={commentDrafts}
-            authorInitials={currentMember ? initials(currentMember.name) : "SB"}
             composerOpen={composerOpen}
             postDraft={postDraft}
             postCategory={postCategory}
             attachments={postAttachments}
-            onOpenComposer={() => setComposerOpen(true)}
+            myRsvpFor={(eventId) => {
+              const status = rsvps.find((r) => r.eventId === eventId && r.memberId === currentMember?.id)?.status;
+              return status ? ({ going: "going", maybe: "a maybe", declined: "not going" } as Record<string, string>)[status] ?? status : null;
+            }}
+            onOpenComposer={(category) => {
+              if (category) setPostCategory(category);
+              setComposerOpen(true);
+            }}
             onPostDraft={setPostDraft}
             onPostCategory={setPostCategory}
             onAddFiles={addPostFiles}
             onRemoveAttachment={removePostAttachment}
             onCreatePost={createPost}
-            onToggleReaction={toggleReaction}
-            onToggleCommentThread={toggleCommentThread}
-            onCommentDraft={(postId, value) => setCommentDrafts((drafts) => ({ ...drafts, [postId]: value }))}
-            onAddComment={addComment}
             onCancelPost={() => {
               setComposerOpen(false);
               setPostDraft("");
               setPostAttachments([]);
             }}
+            onReact={toggleReaction}
+            onToggleCommentThread={toggleCommentThread}
+            onCommentDraft={(postId, value) => setCommentDrafts((drafts) => ({ ...drafts, [postId]: value }))}
+            onAddComment={addComment}
             onFindMember={() => selectNav("directory")}
             onGiveReferral={openReferralComposer}
             onViewEvents={() => selectNav("events")}
+            onViewReferrals={() => selectNav("referrals")}
+            onOpenTools={() => selectNav("tools")}
+            onOpenBusiness={openBusiness}
           />
-        )}
-        {!brand.directoryOnly && activeView === "community" && (
-          <section className="glass-panel home-tools" aria-labelledby="home-tools-title">
-            <div className="home-tools-head">
-              <div>
-                <p className="section-label">{brand.spanish ? "Herramientas" : "Business tools"}</p>
-                <h3 id="home-tools-title">{brand.spanish ? "Todas tus herramientas, un clic" : "Useful tools"}</h3>
-              </div>
-              <button className="link-button" onClick={() => selectNav("tools")}>
-                {brand.spanish ? "Abrir centro de herramientas →" : "Open Tools hub →"}
-              </button>
-            </div>
-            <div className="home-tools-row">
-              {allTools.filter((tool) => ["networking-crm", "invoice-quote", "pricing-margin"].includes(tool.id)).map((tool) => (
-                <button
-                  key={tool.id}
-                  className="home-tool-link"
-                  onClick={() => openToolFromHome(tool.id)}
-                  title={tool.description}
-                >
-                  <span className="home-tool-icon" aria-hidden="true"><NavIcon icon="tools" /></span>
-                  <span className="home-tool-text">
-                    <strong>{tool.name}</strong>
-                    <small>{tool.tagline}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
         )}
         {activeView === "directory" && (
           <DirectoryView
@@ -2165,9 +2138,9 @@ export function SBRAApp() {
             aria-current={activeView === item.key ? "page" : undefined}
           >
             <span className="mobile-icon">
-              <NavIcon icon={item.icon} />
+              {wheelIcons.get(item.key) ?? <NavIcon icon={item.icon} />}
             </span>
-            <span>{item.label}</span>
+            <span>{item.short ?? item.label}</span>
           </button>
         ))}
         {<button className={moreOpen || mobileMoreNav.some((item) => item.key === activeView) ? "active" : ""} onClick={() => setMoreOpen((open) => !open)} aria-label="More" aria-expanded={moreOpen} aria-controls="mobile-more-menu">
@@ -2226,33 +2199,6 @@ export function SBRAApp() {
   );
 }
 
-function AdBanner({ ads, spanish = false }: { ads: MemberAd[]; spanish?: boolean }) {
-  const [activeAd, setActiveAd] = useState(0);
-  useEffect(() => {
-    if (ads.length < 2) return;
-    const timer = window.setInterval(() => {
-      setActiveAd((current) => (current + 1) % ads.length);
-    }, 10_000);
-    return () => window.clearInterval(timer);
-  }, [ads.length]);
-  const ad = ads[activeAd % ads.length];
-  if (!ad) return null;
-  return (
-    <aside key={`${activeAd}-${ad.sponsor}`} className="sponsor-banner" aria-label={spanish ? "Miembro destacado" : "Member spotlight"}>
-      <div className="sponsor-mark">
-        <img src={ad.logo} alt={`${ad.sponsor} logo`} />
-      </div>
-      <div className="sponsor-message" aria-live="off">
-        <p><span>{spanish ? "Promoción de miembro" : "Sample member promotion"}</span>{ad.sponsor}</p>
-        <div className="sponsor-copy">
-          <strong>{ad.headline}</strong>
-          <small>{ad.copy}</small>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 function LogoBlock({ large = false }: { large?: boolean }) {
   if (large) {
     // Login / hero: chrome mark with the full association name.
@@ -2288,7 +2234,7 @@ function NavButton({
     <button className={active ? "nav-item active" : "nav-item"} onClick={onClick} aria-current={active ? "page" : undefined}>
       <span>
         <span className="nav-icon">
-          <NavIcon icon={item.icon} />
+          {wheelIcons.get(item.key) ?? <NavIcon icon={item.icon} />}
         </span>
         {item.label}
       </span>
@@ -2432,277 +2378,6 @@ function UtilityIcon({ icon }: { icon: "bell" | "settings" | "paperclip" }) {
     <svg {...common}>
       <path d="m21.4 11.6-8.5 8.5a6 6 0 0 1-8.5-8.5l8.9-8.9a4 4 0 0 1 5.7 5.7l-8.9 8.9a2 2 0 0 1-2.8-2.8l8.5-8.5" />
     </svg>
-  );
-}
-
-function CommunityView({
-  events,
-  onViewReferrals,
-  posts,
-  referrals,
-  memberById,
-  businessById,
-  reactions,
-  comments,
-  currentMemberId,
-  openComments,
-  commentDrafts,
-  authorInitials,
-  composerOpen,
-  postDraft,
-  postCategory,
-  attachments,
-  onOpenComposer,
-  onPostDraft,
-  onPostCategory,
-  onAddFiles,
-  onRemoveAttachment,
-  onCreatePost,
-  onToggleReaction,
-  onToggleCommentThread,
-  onCommentDraft,
-  onAddComment,
-  onCancelPost,
-  onFindMember,
-  onGiveReferral,
-  onViewEvents
-}: {
-  events: CommunityEvent[];
-  onViewReferrals: () => void;
-  posts: CommunityPost[];
-  referrals: Referral[];
-  memberById: Map<string, Member>;
-  businessById: Map<string, Business>;
-  reactions: Reaction[];
-  comments: Comment[];
-  currentMemberId: string;
-  openComments: string[];
-  commentDrafts: Record<string, string>;
-  authorInitials: string;
-  composerOpen: boolean;
-  postDraft: string;
-  postCategory: string;
-  attachments: PostAttachment[];
-  onOpenComposer: () => void;
-  onPostDraft: (value: string) => void;
-  onPostCategory: (value: string) => void;
-  onAddFiles: (files: FileList | null) => void;
-  onRemoveAttachment: (id: string) => void;
-  onCreatePost: () => void;
-  onToggleReaction: (postId: string) => void;
-  onToggleCommentThread: (postId: string) => void;
-  onCommentDraft: (postId: string, value: string) => void;
-  onAddComment: (postId: string) => void;
-  onCancelPost: () => void;
-  onFindMember: () => void;
-  onGiveReferral: () => void;
-  onViewEvents: () => void;
-}) {
-  const pendingCount = referrals.filter((referral) => referral.receiverId === currentMemberId && referral.status === "sent").length;
-  const nextEvent = events.filter((event) => event.startsAt > Date.now() && event.status !== "canceled").sort((a,b) => a.startsAt - b.startsAt)[0];
-
-  return (
-    <>
-    <section className="quick-actions" aria-label="Quick actions">
-      <button className="glass-panel quick-action" onClick={onFindMember}><span className="quick-action-icon">⌕</span><span><strong>Find a member</strong><small>Search businesses and services</small></span></button>
-      <button className="glass-panel quick-action" onClick={onGiveReferral}><span className="quick-action-icon">↗</span><span><strong>Give a referral</strong><small>Connect a lead with a member</small></span></button>
-      <button className="glass-panel quick-action" onClick={onViewEvents}><span className="quick-action-icon">◇</span><span><strong>View events</strong><small>RSVP to upcoming gatherings</small></span></button>
-    </section>
-    <section className="home-priorities" aria-label="Your next steps">
-      <div className="glass-panel priority-card">
-        <p className="section-label">Your referrals</p>
-        <h3>{pendingCount ? pendingCount + " awaiting an update" : "You’re all caught up"}</h3>
-        <p>{pendingCount ? "Let members know how their introductions worked out." : "Your received and sent referrals are all in one place."}</p>
-        <button className="link-button" onClick={onViewReferrals}>View referrals →</button>
-      </div>
-      <div className="glass-panel priority-card">
-        <p className="section-label">Next event</p>
-        <h3>{nextEvent?.title ?? "More connections ahead"}</h3>
-        <p>{nextEvent ? formatEventTime(nextEvent.startsAt, nextEvent.endsAt) : "Check the calendar for upcoming gatherings."}</p>
-        {nextEvent && <p>{nextEvent.venueName}</p>}
-        <button className="link-button" onClick={onViewEvents}>View events & RSVP →</button>
-      </div>
-    </section>
-    <h3 className="feed-heading">Community updates</h3>
-    <section className="content-grid">
-      <div className="feed-column">
-        <div className="glass-panel composer">
-          <div className="avatar">{authorInitials}</div>
-          {composerOpen ? (
-            <div className="composer-form">
-              <textarea
-                aria-label="New community post"
-                autoFocus
-                placeholder="Share a win, ask for a referral, or post an opportunity..."
-                value={postDraft}
-                onChange={(event) => onPostDraft(event.target.value)}
-              />
-              {attachments.length > 0 && (
-                <div className="attachment-preview-list">
-                  {attachments.map((attachment) => (
-                    <div className="draft-attachment" key={attachment.id}>
-                      <AttachmentPreview attachment={attachment} />
-                      <button onClick={() => onRemoveAttachment(attachment.id)} aria-label={`Remove ${attachment.name}`}>
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="composer-category">
-                <span className="section-label">Category</span>
-                <div className="category-chips">
-                  {postCategories.map((category) => (
-                    <button
-                      key={category}
-                      type="button"
-                      className={postCategory === category ? "category-chip active" : "category-chip"}
-                      onClick={() => onPostCategory(category)}
-                    >
-                      {category}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="composer-actions">
-                <label className="secondary-button file-button">
-                  <UtilityIcon icon="paperclip" />
-                  Add file
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv"
-                    onChange={(event) => {
-                      onAddFiles(event.target.files);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                </label>
-                <button className="secondary-button" onClick={onCancelPost}>
-                  Cancel
-                </button>
-                <button
-                  className="primary-button"
-                  onClick={onCreatePost}
-                  disabled={postDraft.trim().length === 0 && attachments.length === 0}
-                >
-                  Post
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button className="composer-input" onClick={onOpenComposer}>
-              Share a win, ask for a referral, or post an opportunity...
-            </button>
-          )}
-        </div>
-
-        {posts.map((post) => {
-          const postReactions = reactions.filter((reaction) => reaction.postId === post.id);
-          const reactionCount = post.reactions + postReactions.length;
-          const iReacted = postReactions.some(
-            (reaction) => reaction.memberId === currentMemberId && reaction.type === "celebrate"
-          );
-          const postComments = comments
-            .filter((comment) => comment.postId === post.id)
-            .sort((a, b) => a.createdAt - b.createdAt);
-          const commentCount = postComments.length;
-          const threadOpen = openComments.includes(post.id);
-          return (
-            <article className="glass-panel post-card" key={post.id}>
-              <div className="post-head">
-                <div className={`avatar ${post.tone}`}>{initials(post.author)}</div>
-                <div className="post-author">
-                  <h3>{post.author}<span className="member-check" aria-label="Community member">✓</span></h3>
-                  <p>{post.businessName}</p>
-                </div>
-                <span className={`pill ${post.tone === "violet" ? "violet" : ""}`}>{post.category}</span>
-                <button className="post-menu" aria-label={`More options for ${post.author}'s post`}>•••</button>
-              </div>
-              {post.attachments && post.attachments.length > 0 && (
-                <div className={post.attachments.some((attachment) => attachment.kind === "image") ? "post-attachments media-grid" : "post-attachments"}>
-                  {post.attachments.map((attachment) => (
-                    <AttachmentPreview attachment={attachment} key={attachment.id} />
-                  ))}
-                </div>
-              )}
-              <div className="post-actions">
-                <button className={iReacted ? "post-action active" : "post-action"} onClick={() => onToggleReaction(post.id)} aria-label="Celebrate post">
-                  <span aria-hidden="true">{iReacted ? "♥" : "♡"}</span>
-                </button>
-                <button className={threadOpen ? "post-action active" : "post-action"} onClick={() => onToggleCommentThread(post.id)} aria-label="Comment on post">
-                  <span aria-hidden="true">◯</span>
-                </button>
-                <button className="post-action" aria-label="Share post"><span aria-hidden="true">↗</span></button>
-                <button className="post-action save-action" aria-label="Save post"><span aria-hidden="true">◇</span></button>
-              </div>
-              <p className="post-likes"><strong>{reactionCount.toLocaleString()} celebrations</strong></p>
-              <p className="post-copy"><strong>{post.author}</strong> {post.body}</p>
-              {post.note && (
-                <div className="reply-box">
-                  <strong>Community note</strong>
-                  <span>{post.note}</span>
-                </div>
-              )}
-              <button className="view-comments" onClick={() => onToggleCommentThread(post.id)}>
-                {threadOpen ? "Hide comments" : commentCount === 0 ? "Add a comment" : `View ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
-              </button>
-              <time className="post-time">{post.timeAgo}</time>
-              {threadOpen && (
-                <div className="comment-thread">
-                  {postComments.map((comment) => (
-                    <div className="comment-row" key={comment.id}>
-                      <div className="mini-avatar blue">{initials(comment.authorName)}</div>
-                      <div className="comment-body">
-                        <strong>{comment.authorName}</strong>
-                        <p>{comment.body}</p>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="comment-composer">
-                    <input
-                      aria-label="Add a comment"
-                      placeholder="Add a comment…"
-                      value={commentDrafts[post.id] ?? ""}
-                      onChange={(event) => onCommentDraft(post.id, event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          onAddComment(post.id);
-                        }
-                      }}
-                    />
-                    <button className="primary-button" onClick={() => onAddComment(post.id)}>
-                      Reply
-                    </button>
-                  </div>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-
-    </section>
-    </>
-  );
-}
-
-function AttachmentPreview({ attachment }: { attachment: PostAttachment }) {
-  if (attachment.kind === "image") {
-    return (
-      <div className="image-attachment">
-        {attachment.url ? <img src={attachment.url} alt={attachment.name} /> : <span>{attachment.label ?? attachment.name}</span>}
-      </div>
-    );
-  }
-
-  return (
-    <div className="file-attachment">
-      <UtilityIcon icon="paperclip" />
-      <span>{attachment.name}</span>
-    </div>
   );
 }
 

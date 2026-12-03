@@ -300,6 +300,22 @@ export const learningModules: Module[] = [
 
 export const communityPosts: CommunityPost[] = [
   {
+    id: "sbra-breakfast-club",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "1 hr ago",
+    category: "Announcement",
+    tone: "coral",
+    body:
+      "Breakfast Referral Club meets at B2 Bistro in West Reading, 7:30 to 9:00 a.m. ☕ Bring your best referral asks, your 30-second intro, and a stack of business cards. First-timers welcome — come see how the referral exchange works.",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    eventId: "evt-breakfast",
+    attachments: [{ id: "sbra-breakfast-photo", name: "Members trading referrals over breakfast", kind: "image", url: "/feed/referral-breakfast.png" }],
+    reactions: 41,
+    comments: 6
+  },
+  {
     id: "ari-popup",
     author: "Don Carrick",
     businessName: "Studio 413 Photo",
@@ -316,6 +332,21 @@ export const communityPosts: CommunityPost[] = [
     comments: 5
   },
   {
+    id: "sbra-legacy-mingle",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "3 hr ago",
+    category: "Announcement",
+    tone: "coral",
+    body:
+      "Mingle at Legacy Cigar Lounge 🥃 559 Penn Ave., West Reading, 5:30 to 7:00 p.m. Free for SBRA members, $25 at the door for non-members. Bring a business owner you think should know this crowd.",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    eventId: "evt-legacy-mingle",
+    reactions: 33,
+    comments: 4
+  },
+  {
     id: "tom-huddle",
     author: "Adam Wentling",
     businessName: "Precision Hearing Aid Center",
@@ -328,6 +359,20 @@ export const communityPosts: CommunityPost[] = [
     attachments: [{ id: "tom-breakfast", name: "Members connecting at Breakfast Referral Club", kind: "image", url: "/feed/referral-breakfast.png" }],
     reactions: 14,
     comments: 8
+  },
+  {
+    id: "sbra-mingle-venues",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "5 hr ago",
+    category: "Question",
+    tone: "coral",
+    body:
+      "Our Mingles move around Berks County: B2 Bistro in West Reading, Go Fish in Sinking Spring, Café Folino in Wyomissing, Legacy Cigar Lounge in West Reading… 📍 Where should we Mingle next? Drop your pick in the comments 👇",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    reactions: 27,
+    comments: 9
   },
   {
     id: "noah-hiring",
@@ -344,6 +389,21 @@ export const communityPosts: CommunityPost[] = [
     comments: 6
   },
   {
+    id: "sbra-tune-up-tuesday",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "Yesterday",
+    category: "Announcement",
+    tone: "coral",
+    body:
+      "Tune Up Tuesday 🔧 This session covers managed IT: the most common ways small businesses use it and how it reduces business risk. 9:30 to 10:30 a.m. on Zoom. Free and open to the public, so invite a business owner who could use it.",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    eventId: "evt-tune-up",
+    reactions: 19,
+    comments: 2
+  },
+  {
     id: "sofia-mingle",
     author: "Jevan Chen",
     businessName: "Kinya Ramen",
@@ -358,6 +418,21 @@ export const communityPosts: CommunityPost[] = [
     comments: 9
   },
   {
+    id: "sbra-co-mingle",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "2 days ago",
+    category: "General",
+    tone: "coral",
+    body:
+      "Throwback to our Huge Networking Co-Mingle with the Latino Chamber of Commerce at a Reading photography studio 📸 Two business communities in one room. More joint events like this, anyone?",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    attachments: [{ id: "sbra-co-mingle-photo", name: "Guests networking at a studio Co-Mingle", kind: "image", url: "/feed/studio-mingle.png" }],
+    reactions: 58,
+    comments: 7
+  },
+  {
     id: "grace-resource",
     author: "Yamile Zabala",
     businessName: "Diamond Credit Union",
@@ -369,6 +444,20 @@ export const communityPosts: CommunityPost[] = [
     note: "Illustrative demo post — not a statement from this member.",
     reactions: 27,
     comments: 4
+  },
+  {
+    id: "sbra-eea",
+    author: "SBRA",
+    businessName: "Small Business Resource Association",
+    official: true,
+    timeAgo: "3 days ago",
+    category: "Announcement",
+    tone: "coral",
+    body:
+      "The Emerging Entrepreneur Academy (EEA) is SBRA's 6-week program for high school juniors and seniors, introducing the next generation of Berks County business owners to what it takes to start and run a business. 🎓 Know a student who should be in the next class?",
+    note: "Sample post based on a real SBRA event format. Check sbrassociation.com for current dates.",
+    reactions: 46,
+    comments: 3
   }
 ];
 
@@ -472,6 +561,35 @@ export const eventSeed: CommunityEvent[] = [
     createdById: "ari-rivera"
   },
   {
+    id: "evt-legacy-mingle",
+    title: "SBRA Mingle at Legacy Cigar Lounge",
+    type: "mingle",
+    description:
+      "Evening networking Mingle, based on a real SBRA event. Free for SBRA members; $25 at the door for non-members. Check sbrassociation.com for current dates.",
+    startsAt: nextWeekday(3, 17, 30) + 14 * DAY,
+    endsAt: nextWeekday(3, 19, 0) + 14 * DAY,
+    recurrence: "none",
+    venueName: "Legacy Cigar Lounge",
+    venueAddress: "559 Penn Ave, West Reading, PA",
+    cost: 0,
+    capacity: 50,
+    createdById: "grace-whitfield"
+  },
+  {
+    id: "evt-tune-up",
+    title: "Tune Up Tuesday: Managed IT",
+    type: "workshop",
+    description:
+      "Free virtual workshop, based on a real SBRA Tune Up Tuesday: common uses for managed IT and how it reduces business risk. Open to the public. Check sbrassociation.com for current dates.",
+    startsAt: nextWeekday(2, 9, 30) + 7 * DAY,
+    endsAt: nextWeekday(2, 10, 30) + 7 * DAY,
+    recurrence: "none",
+    venueName: "Zoom",
+    venueAddress: "Online",
+    cost: 0,
+    createdById: "grace-whitfield"
+  },
+  {
     id: "evt-workshop",
     title: "Workshop: Master the Referral Exchange",
     type: "workshop",
@@ -568,13 +686,13 @@ export const supportRequests: SupportRequest[] = [
 ];
 
 export const viewTitles = {
-  community: "Community Home",
+  community: "SBRA Live!",
   directory: "Member Directory",
   referrals: "Connections & Referrals",
-  opportunities: "Opportunities",
+  opportunities: "Instant Savings",
   explore: "Explore the Network",
   events: "Events & Mingles",
-  learn: "Learning Hub",
+  learn: "Library",
   tools: "Business Tools",
   support: "Support Center",
   profile: "My Profile",

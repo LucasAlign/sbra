@@ -108,3 +108,18 @@ export function clearAppData(orgIds: string[]): void {
     }
   }
 }
+
+// Like loadCollection, but also brings in seed records added since this
+// browser last saved the collection (new sample posts or events), without
+// reviving seed records the member has since removed. New ones go first.
+export function loadCollectionWithSeed<T extends { id: string }>(key: string, seed: T[]): T[] {
+  const seenKey = `${key}.seedIds`;
+  const stored = loadCollection<T>(key, []);
+  const hadStored = typeof window !== "undefined" && window.localStorage.getItem(key) !== null;
+  const seen = new Set(loadValue<string[] | null>(seenKey, null) ?? stored.map((item) => item.id));
+  saveValue(seenKey, seed.map((item) => item.id));
+  if (!hadStored) return seed;
+  const storedIds = new Set(stored.map((item) => item.id));
+  const added = seed.filter((item) => !seen.has(item.id) && !storedIds.has(item.id));
+  return added.length ? [...added, ...stored] : stored;
+}

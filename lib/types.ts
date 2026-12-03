@@ -154,6 +154,8 @@ export type CommunityPost = {
   createdAt?: number;
   hidden?: boolean; // hidden from the member feed by a moderator
   pinned?: boolean; // pinned to the top of the feed (admin broadcast)
+  official?: boolean; // posted by the SBRA itself rather than a member
+  eventId?: string; // links an event card with RSVP
   moderationReason?: string;
   moderationHistory?: ModerationHistoryEntry[];
 };
