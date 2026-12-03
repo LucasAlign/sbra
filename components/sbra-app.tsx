@@ -10,6 +10,7 @@ import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
 import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
 import { InstantSavings } from "./savings/instant-savings";
+import { LibraryView } from "./library/library-view";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -47,7 +48,7 @@ import { normalizeCrmStore } from "@/lib/crm";
 import { nationwideSeed, nationwideCommunities, showcaseMember, showcaseAdmin, demoToolSamples, demoCrmStore } from "@/lib/nationwide-demo";
 import { communityOrganizations, getCommunityOrganization } from "@/lib/organizations";
 import { brandFor } from "@/lib/brand";
-import { sbraArticles, sbraPodcastEpisodes, sbraSupportResources, sbraVideoResources } from "@/lib/sbra-content";
+import { sbraArticles, sbraPodcastEpisodes, sbraSupportResources } from "@/lib/sbra-content";
 import { REFERRAL_SENT_POINTS, REFERRAL_WON_BONUS_POINTS, referralPointsForStatus } from "@/lib/referral-points";
 import {
   defaultDisplayPreferences,
@@ -2081,7 +2082,7 @@ export function SBRAApp() {
             canCreate={role === "admin"}
           />
         )}
-        {!brand.directoryOnly && activeView === "learn" && <LearnView />}
+        {!brand.directoryOnly && activeView === "learn" && <LibraryView />}
         {!brand.directoryOnly && activeView === "tools" && (
           <ToolsView
             referrals={referrals}
@@ -4648,126 +4649,6 @@ function DocTemplatesTool({ currentBusiness }: { currentBusiness?: Business }) {
         </section>
       ))}
     </div>
-  );
-}
-
-function LearnView() {
-  const [completed, setCompleted] = useState<Array<string | number>>([]);
-  const [library, setLibrary] = useState<"podcasts" | "articles" | "videos">("podcasts");
-  const [query, setQuery] = useState("");
-  const [articleTopic, setArticleTopic] = useState("All topics");
-  const [showAllPodcasts, setShowAllPodcasts] = useState(false);
-  const progress = Math.round((completed.length / learningModules.length) * 100);
-  const normalizedQuery = query.trim().toLowerCase();
-  const matchingPodcasts = sbraPodcastEpisodes.filter((episode) => episode.title.toLowerCase().includes(normalizedQuery));
-  const articleTopics = ["All topics", ...new Set(sbraArticles.map((article) => article.topic))];
-  const matchingArticles = sbraArticles.filter((article) =>
-    (articleTopic === "All topics" || article.topic === articleTopic) &&
-    article.title.toLowerCase().includes(normalizedQuery)
-  );
-  const visiblePodcasts = showAllPodcasts || normalizedQuery ? matchingPodcasts : matchingPodcasts.slice(0, 12);
-  return (
-    <section className="learn-page">
-      <div className="learning-grid">
-        <article className="glass-panel learn-feature">
-          <p className="section-label">Continue learning</p>
-          <h3>Master the Referral Exchange</h3>
-          <p>A short path from giving your first referral to closing the loop, built from the SBRA program.</p>
-          <div className="learning-progress"><span style={{ width: `${progress}%` }} /></div>
-          <p className="progress-copy">{completed.length} of {learningModules.length} complete</p>
-          <button className="primary-button" onClick={() => setCompleted((items) => items.length === learningModules.length ? [] : [...items, learningModules.find((module) => !items.includes(module.number))!.number])}>{completed.length === learningModules.length ? "Restart learning path" : "Complete next module"}</button>
-        </article>
-        <div className="module-list">
-          {learningModules.map((module) => (
-            <article className={completed.includes(module.number) ? "glass-panel module complete" : "glass-panel module"} key={module.number}>
-              <span>{completed.includes(module.number) ? "✓" : module.number}</span>
-              <div>
-                <h3>{module.title}</h3>
-                <p>{module.description}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-      <section className="learning-library" aria-labelledby="learning-library-title">
-        <div className="learning-library-hero glass-panel">
-          <div>
-            <p className="section-label">Official SBRA library</p>
-            <h3 id="learning-library-title">Advice from the people who built it</h3>
-            <p>Explore every episode of the Small Business Resource Show and every article published in the SBRA news archive.</p>
-          </div>
-          <div className="learning-library-stats" aria-label="Library totals">
-            <span><strong>{sbraPodcastEpisodes.length}</strong> podcast episodes</span>
-            <span><strong>{sbraArticles.length}</strong> articles</span>
-            <span><strong>{sbraVideoResources.length}</strong> video hubs</span>
-          </div>
-        </div>
-        <div className="learning-library-controls">
-          <div className="crm-view-tabs" role="tablist" aria-label="Learning library">
-            <button role="tab" aria-selected={library === "podcasts"} className={library === "podcasts" ? "active" : ""} onClick={() => setLibrary("podcasts")}>Podcasts</button>
-            <button role="tab" aria-selected={library === "articles"} className={library === "articles" ? "active" : ""} onClick={() => setLibrary("articles")}>Articles</button>
-            <button role="tab" aria-selected={library === "videos"} className={library === "videos" ? "active" : ""} onClick={() => setLibrary("videos")}>Videos</button>
-          </div>
-          <label className="learning-search">
-            <span className="sr-only">Search the SBRA learning library</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${library}…`} />
-          </label>
-        </div>
-        {library === "podcasts" ? (
-          <>
-            <div className="podcast-grid podcast-library-grid">
-              {visiblePodcasts.map((episode, index) => (
-                <a className="glass-panel podcast-card" href={episode.url} target="_blank" rel="noreferrer" key={episode.url}>
-                  <span className={`podcast-art podcast-${["blue", "coral", "violet"][index % 3]}`} aria-hidden="true">▶</span>
-                  <div>
-                    <small>SMALL BUSINESS RESOURCE SHOW</small>
-                    <h4>{episode.title}</h4>
-                    <p>{new Date(`${episode.date}T12:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })} · {episode.duration}</p>
-                    <strong>Listen on SBRA’s official podcast archive <span>↗</span></strong>
-                  </div>
-                </a>
-              ))}
-            </div>
-            {!visiblePodcasts.length && <LibraryEmpty />}
-            {!normalizedQuery && matchingPodcasts.length > 12 && (
-              <button className="secondary-button learning-show-all" onClick={() => setShowAllPodcasts((current) => !current)}>
-                {showAllPodcasts ? "Show latest episodes" : `Show all ${matchingPodcasts.length} episodes`}
-              </button>
-            )}
-          </>
-        ) : library === "articles" ? (
-          <>
-            <div className="learning-topic-row" aria-label="Article topics">
-              {articleTopics.map((topic) => <button key={topic} className={articleTopic === topic ? "tool-chip active" : "tool-chip"} onClick={() => setArticleTopic(topic)}>{topic}</button>)}
-            </div>
-            {(articleTopic === "All topics" || articleTopic === "COVID-19 archive") && <p className="historical-content-note"><strong>Historical archive:</strong> COVID-19, PPP, grant, unemployment, reopening, and public-health posts describe 2020 programs and should not be treated as current guidance.</p>}
-            <div className="article-library-grid">
-              {matchingArticles.map((article) => (
-                <a className="glass-panel article-library-card" href={article.url} target="_blank" rel="noreferrer" key={article.url}>
-                  <span className="article-library-icon" aria-hidden="true">↗</span>
-                  <small>{article.topic}</small>
-                  <h4>{article.title}</h4>
-                  <strong>Read on the SBRA website</strong>
-                </a>
-              ))}
-            </div>
-            {!matchingArticles.length && <LibraryEmpty />}
-          </>
-        ) : (
-          <div className="article-library-grid">
-            {sbraVideoResources.filter((resource) => `${resource.title} ${resource.description}`.toLowerCase().includes(normalizedQuery)).map((resource) => (
-              <a className="glass-panel article-library-card" href={resource.url} target="_blank" rel="noreferrer" key={resource.url}>
-                <span className="article-library-icon" aria-hidden="true">▶</span>
-                <small>{resource.label}</small>
-                <h4>{resource.title}</h4>
-                <p>{resource.description}</p>
-                <strong>Watch official SBRA videos ↗</strong>
-              </a>
-            ))}
-          </div>
-        )}
-      </section>
-    </section>
   );
 }
 
