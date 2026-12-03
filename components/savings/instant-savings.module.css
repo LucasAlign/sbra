@@ -303,6 +303,62 @@
   height: 15px;
 }
 
+/* -------------------------------------------------- member benefits */
+
+.benefits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.benefit {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  color: var(--ink);
+  background: linear-gradient(165deg, #15171a, #0e1012);
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+
+.benefit:hover {
+  border-color: rgba(155, 227, 176, 0.45);
+}
+
+.benefit > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.benefit b {
+  font-size: 14px;
+}
+
+.benefit small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.benefitIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: #9be3b0;
+  background: rgba(155, 227, 176, 0.12);
+}
+
+.benefitIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* ------------------------------------------------------ member deals */
 
 .kinds {
@@ -539,7 +595,8 @@
     padding-left: 68px;
   }
 
-  .ctas {
+  .ctas,
+  .benefits {
     grid-template-columns: 1fr;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Business } from "@/lib/types";
+import { sbraSupportResources, type SbraSupportResource } from "@/lib/sbra-content";
 import { BizLogo, DirIcon, cleanOffer } from "@/components/directory/member-directory";
 import styles from "./instant-savings.module.css";
 
@@ -42,6 +43,12 @@ function toDeal(business: Business): Deal | null {
   if (/free/i.test(text)) return { business, text, kind: "free", badge: "Free", value: valueLabel };
   return { business, text, kind: "deal", badge: "Deal", value: valueLabel };
 }
+
+/** Insurance and phone-system programs are membership benefits, so they live here rather than under Programs & help. */
+export function isMemberBenefit(resource: SbraSupportResource) {
+  return resource.group === "Benefits & policies" && /insurance|phone/i.test(resource.title);
+}
+const BENEFITS = sbraSupportResources.filter((r) => isMemberBenefit(r) && !/phone/i.test(r.title));
 
 const KINDS: { id: "all" | DealKind; en: string; es: string }[] = [
   { id: "all", en: "All", es: "Todas" },
@@ -150,6 +157,31 @@ export function InstantSavings({
             <svg viewBox="0 0 24 24" {...ico} aria-hidden><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
             {t("Perks open on sbrassociation.com. Sign in with your SBRA member login to see codes and current pricing.", "Los beneficios se abren en sbrassociation.com con su acceso de miembro.")}
           </p>
+        </section>
+      )}
+
+      {/* ------------------------------------------------ member benefits */}
+      {BENEFITS.some((b) => !needle || `${b.title} ${b.description}`.toLowerCase().includes(needle)) && (
+        <section className={styles.section} aria-labelledby="benefits-h">
+          <header className={styles.sectionHead}>
+            <div>
+              <p className={styles.kicker}>{t("Coverage for members", "Cobertura para miembros")}</p>
+              <h3 id="benefits-h">{t("Member insurance programs", "Seguros para miembros")}</h3>
+            </div>
+          </header>
+          <div className={styles.benefits}>
+            {BENEFITS.filter((b) => !needle || `${b.title} ${b.description}`.toLowerCase().includes(needle)).map((b) => (
+              <a key={b.url} className={styles.benefit} href={b.url} target="_blank" rel="noreferrer">
+                <span className={styles.benefitIcon} aria-hidden>
+                  <svg viewBox="0 0 24 24" {...ico}><path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z" /><path d="m9 12 2 2 4-4" /></svg>
+                </span>
+                <span>
+                  <b>{b.title}</b>
+                  <small>{b.description}</small>
+                </span>
+              </a>
+            ))}
+          </div>
         </section>
       )}
 

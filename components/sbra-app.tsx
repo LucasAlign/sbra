@@ -9,7 +9,7 @@ import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
 import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
-import { InstantSavings } from "./savings/instant-savings";
+import { InstantSavings, isMemberBenefit } from "./savings/instant-savings";
 import { LibraryView } from "./library/library-view";
 import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
@@ -254,6 +254,16 @@ const navItems: NavItem[] = [
 ];
 
 const primaryNavKeys: ViewKey[] = launchCategories.map((category) => category.view);
+
+// Everything lives under one of the five wheel sections. Secondary pages are a
+// switch at the top of their section instead of a "More" menu.
+const sectionSwitches: Partial<Record<ViewKey, { view: ViewKey; label: string; es: string }[]>> = {
+  community: [{ view: "community", label: "Feed", es: "Novedades" }, { view: "events", label: "Events", es: "Eventos" }],
+  directory: [{ view: "directory", label: "Members", es: "Miembros" }, { view: "referrals", label: "Referrals", es: "Referencias" }],
+  learn: [{ view: "learn", label: "Learn", es: "Aprender" }, { view: "support", label: "Programs & help", es: "Programas y ayuda" }]
+};
+const sectionOf = (view: ViewKey): ViewKey =>
+  (Object.entries(sectionSwitches).find(([, items]) => items?.some((item) => item.view === view))?.[0] as ViewKey | undefined) ?? view;
 
 // Business Tools hub. Skeleton only for now: each tool renders a placeholder
 // detail panel; the real calculators/generators get built in later per tool.
@@ -616,7 +626,6 @@ export function SBRAApp() {
   const [globalSearch, setGlobalSearch] = useState("");
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [preferences, setPreferences] = useState<DisplayPreferences>(() =>
     ({ ...defaultDisplayPreferences, ...loadValue<Partial<DisplayPreferences>>(APP_KEYS.preferences, {}) })
   );
@@ -862,13 +871,12 @@ export function SBRAApp() {
 
   const visibleNav = navItems.filter((item) => !item.adminOnly || role === "admin");
   const primaryNav = primaryNavKeys.flatMap(key => visibleNav.filter(item => item.key === key));
-  const moreNav = visibleNav.filter((item) => !primaryNavKeys.includes(item.key));
   // Keep member navigation consistent; management lives in a separate area.
   const adminNavItem = visibleNav.find((item) => item.key === "admin");
   const sidebarNav = primaryNav;
   const mobilePrimaryNav = primaryNav;
-  const mobileMoreNav = visibleNav.filter((item) => !mobilePrimaryNav.some((primary) => primary.key === item.key));
-  const sidebarMoreNav = moreNav.filter((item) => item.key !== "admin");
+  const activeSection = sectionOf(activeView);
+  const activeSwitch = sectionSwitches[activeSection];
 
   const categories = useMemo(
     () => Array.from(new Set(businesses.map((business) => directoryCategory(business.category)))).sort(),
@@ -1536,7 +1544,6 @@ export function SBRAApp() {
 
   function selectNav(view: ViewKey) {
     changeView(view);
-    setMoreOpen(false);
   }
 
   // Jump straight into a specific tool from a home-page quick link.
@@ -1571,7 +1578,6 @@ export function SBRAApp() {
     setEventComposerOpen(false);
     setReferralComposerOpen(false);
     setOpenComments([]);
-    setMoreOpen(false);
     setAlertsOpen(false);
     setSettingsOpen(false);
     setGlobalSearchOpen(false);
@@ -1825,19 +1831,22 @@ export function SBRAApp() {
 
         <nav className="nav-list" aria-label="Primary">
           {sidebarNav.map((item) => (
-            <NavButton key={item.key} item={item} active={activeView === item.key} onClick={() => selectNav(item.key)} />
+            <NavButton key={item.key} item={item} active={activeSection === item.key} onClick={() => selectNav(item.key)} />
           ))}
-          {<button className={moreOpen || sidebarMoreNav.some((item) => item.key === activeView) ? "nav-item active" : "nav-item"} onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}>
-            <span className="nav-icon">•••</span><span>More</span>
-          </button>}
-          {moreOpen && <div className="more-menu">{sidebarMoreNav.map((item) => <NavButton key={item.key} item={item} active={activeView === item.key} onClick={() => selectNav(item.key)} />)}</div>}
         </nav>
         {adminNavItem && !brand.directoryOnly && <nav className="nav-list community-management" aria-label="Community management"><NavButton item={adminNavItem} active={activeView === "admin"} onClick={() => selectNav("admin")} /></nav>}
 
         <section className="theme-card">
           <p className="section-label">{brand.spanish ? "Sesión activa" : "Signed in"}</p>
           <div className="role-grid compact">
-            <div>
+            <div
+              className={brand.directoryOnly ? undefined : "signed-in-link"}
+              role={brand.directoryOnly ? undefined : "button"}
+              tabIndex={brand.directoryOnly ? undefined : 0}
+              title={brand.directoryOnly ? undefined : "View my profile"}
+              onClick={brand.directoryOnly ? undefined : () => selectNav("profile")}
+              onKeyDown={brand.directoryOnly ? undefined : (event) => { if (event.key === "Enter") selectNav("profile"); }}
+            >
               <strong>{brand.spanish ? (role === "admin" ? "Administrador" : "Miembro") : roleLabel}</strong>
               <span>
                 {liveProfile?.email ||
@@ -1860,6 +1869,16 @@ export function SBRAApp() {
             <h2>{brand.spanish && activeView === "directory" ? "Directorio de miembros" : viewTitles[activeView]}</h2>
           </div>
           <div className="top-actions">
+            {!brand.directoryOnly && currentMember && (
+              <button
+                className={activeView === "profile" ? "avatar-button active" : "avatar-button"}
+                aria-label={brand.spanish ? "Mi perfil" : "My profile"}
+                title={brand.spanish ? "Mi perfil" : "My profile"}
+                onClick={() => selectNav("profile")}
+              >
+                {currentMember.photo ? <img src={currentMember.photo} alt="" /> : initials(currentMember.name)}
+              </button>
+            )}
             <span className="session-pill">{brand.spanish ? (role === "admin" ? "Administrador" : "Miembro") : roleLabel}</span>
             <button
               className={globalSearchOpen ? "icon-button active" : "icon-button"}
@@ -1951,6 +1970,11 @@ export function SBRAApp() {
                   <input type="checkbox" checked={preferences.compactDirectoryCards} onChange={(event) => setPreferences((current) => ({ ...current, compactDirectoryCards: event.target.checked }))} />
                 </label>
               </div>
+              <div className="settings-actions">
+                <button onClick={() => { setSettingsOpen(false); selectNav("profile"); }}>My profile</button>
+                {adminNavItem && <button onClick={() => { setSettingsOpen(false); selectNav("admin"); }}>Manage community</button>}
+                <button onClick={() => void signOutCurrentUser()}>Sign out</button>
+              </div>
             </div>
           )}
         </header>
@@ -1973,6 +1997,15 @@ export function SBRAApp() {
         )}
 
         {!brand.directoryOnly && !nationalDemo && activeView !== "explore" && <MemberAdBanner ads={mockAds} spanish={brand.spanish} />}
+        {!brand.directoryOnly && activeSwitch && (
+          <div className="section-switch" role="tablist" aria-label={brand.spanish ? "Sección" : "Section"}>
+            {activeSwitch.map((item) => (
+              <button key={item.view} role="tab" aria-selected={activeView === item.view} className={activeView === item.view ? "active" : ""} onClick={() => selectNav(item.view)}>
+                {brand.spanish ? item.es : item.label}
+              </button>
+            ))}
+          </div>
+        )}
         {activeView === "explore" && <NetworkExplorer demo memberIds={communityOrganizations.map(item => item.id)} onOpen={selectOrganization} />}
         {activeView === "opportunities" && !brand.directoryOnly && (
           <InstantSavings
@@ -2149,11 +2182,11 @@ export function SBRAApp() {
         {mobilePrimaryNav.map((item) => (
           <button
             key={item.key}
-            ref={activeView === item.key ? activeNavRef : null}
-            className={activeView === item.key ? "active" : ""}
+            ref={activeSection === item.key ? activeNavRef : null}
+            className={activeSection === item.key ? "active" : ""}
             onClick={() => selectNav(item.key)}
             aria-label={item.label}
-            aria-current={activeView === item.key ? "page" : undefined}
+            aria-current={activeSection === item.key ? "page" : undefined}
           >
             <span className="mobile-icon">
               {wheelIcons.get(item.key) ?? <NavIcon icon={item.icon} />}
@@ -2161,11 +2194,7 @@ export function SBRAApp() {
             <span>{item.short ?? item.label}</span>
           </button>
         ))}
-        {<button className={moreOpen || mobileMoreNav.some((item) => item.key === activeView) ? "active" : ""} onClick={() => setMoreOpen((open) => !open)} aria-label="More" aria-expanded={moreOpen} aria-controls="mobile-more-menu">
-          <span className="mobile-icon">•••</span><span>More</span>
-        </button>}
       </nav>
-      {moreOpen && <div id="mobile-more-menu" className="mobile-more-menu glass-panel">{mobileMoreNav.map((item) => <button key={item.key} className={activeView === item.key ? "active" : ""} onClick={() => selectNav(item.key)}><NavIcon icon={item.icon} /><span>{item.label}</span></button>)}<button onClick={() => void signOutCurrentUser()}>Sign out</button></div>}
 
       {activeBusiness && (
         <BusinessProfile
@@ -4604,9 +4633,11 @@ function SupportView({
   }, [focusRequest, onRequestFocused]);
   const [resourceQuery, setResourceQuery] = useState("");
   const [resourceGroup, setResourceGroup] = useState("All resources");
-  const supportGroups = ["All resources", ...new Set(sbraSupportResources.map((resource) => resource.group))];
+  // Insurance, phone systems and discounts are shown under Instant Savings.
+  const programResources = sbraSupportResources.filter((resource) => !isMemberBenefit(resource));
+  const supportGroups = ["All resources", ...new Set(programResources.map((resource) => resource.group))];
   const normalizedQuery = resourceQuery.trim().toLowerCase();
-  const visibleResources = sbraSupportResources.filter((resource) =>
+  const visibleResources = programResources.filter((resource) =>
     (resourceGroup === "All resources" || resource.group === resourceGroup) &&
     `${resource.title} ${resource.description}`.toLowerCase().includes(normalizedQuery)
   );
@@ -4665,7 +4696,7 @@ function SupportView({
       <section className="support-resource-library" aria-labelledby="support-resource-title">
         <div className="podcast-heading">
           <div><p className="section-label">Member support documentation</p><h3 id="support-resource-title">Find the right resource</h3></div>
-          <span>{sbraSupportResources.length} official SBRA resources</span>
+          <span>{programResources.length} official SBRA resources</span>
         </div>
         <div className="learning-library-controls">
           <label className="learning-search"><span className="sr-only">Search support resources</span><input value={resourceQuery} onChange={(event) => setResourceQuery(event.target.value)} placeholder="Search support…" /></label>
