@@ -14,6 +14,7 @@ import { LibraryView } from "./library/library-view";
 import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { SupportPage } from "./support/support-page";
 import { ProfilePage } from "./profile/profile-page";
+import { EventsPage } from "./events/events-page";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -2098,7 +2099,7 @@ export function SBRAApp() {
           />
         )}
         {!brand.directoryOnly && activeView === "events" && (
-          <EventsView
+          <EventsPage
             events={events}
             rsvps={rsvps}
             memberById={memberById}
@@ -5024,162 +5025,6 @@ function GiveReferralModal({
         </div>
       </section>
     </div>
-  );
-}
-
-function formatEventTime(startsAt: number, endsAt?: number) {
-  const start = new Date(startsAt);
-  const datePart = start.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric"
-  });
-  const startTime = start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  const endTime = endsAt
-    ? new Date(endsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : null;
-  return `${datePart} · ${startTime}${endTime ? ` – ${endTime}` : ""}`;
-}
-
-function EventsView({
-  events,
-  rsvps,
-  memberById,
-  currentMemberId,
-  onCreate,
-  onRsvp,
-  onToggleCheckIn,
-  canCreate
-}: {
-  events: CommunityEvent[];
-  rsvps: Rsvp[];
-  memberById: Map<string, Member>;
-  currentMemberId: string;
-  onCreate: () => void;
-  onRsvp: (eventId: string, status: RsvpStatus) => void;
-  onToggleCheckIn: (eventId: string) => void;
-  canCreate: boolean;
-}) {
-  const sorted = [...events].sort((a, b) => a.startsAt - b.startsAt);
-
-  return (
-    <section className="events-layout">
-      <div className="glass-panel referral-header">
-        <div>
-          <p className="section-label">Events &amp; Mingles</p>
-          <h3>Show up and connect</h3>
-          <p className="referral-sub">Breakfast Referral Club, Mingles, ribbon-cuttings, and workshops.</p>
-        </div>
-        <button className="primary-button" onClick={onCreate}>
-          <span className="button-icon">+</span>
-          {canCreate ? "Create event" : "Propose an event"}
-        </button>
-      </div>
-
-      <div className="events-grid">
-        {sorted.map((event) => {
-          const eventRsvps = rsvps.filter((rsvp) => rsvp.eventId === event.id);
-          const myRsvp = eventRsvps.find((rsvp) => rsvp.memberId === currentMemberId);
-          return (
-            <EventCard
-              key={event.id}
-              event={event}
-              eventRsvps={eventRsvps}
-              myRsvp={myRsvp}
-              host={event.hostMemberId ? memberById.get(event.hostMemberId) : undefined}
-              onRsvp={onRsvp}
-              onToggleCheckIn={onToggleCheckIn}
-            />
-          );
-        })}
-        {events.length === 0 && <div className="empty-state">No upcoming events yet.</div>}
-      </div>
-    </section>
-  );
-}
-
-function EventCard({
-  event,
-  eventRsvps,
-  myRsvp,
-  host,
-  onRsvp,
-  onToggleCheckIn
-}: {
-  event: CommunityEvent;
-  eventRsvps: Rsvp[];
-  myRsvp?: Rsvp;
-  host?: Member;
-  onRsvp: (eventId: string, status: RsvpStatus) => void;
-  onToggleCheckIn: (eventId: string) => void;
-}) {
-  const [rsvpOpen, setRsvpOpen] = useState(false);
-  const goingCount = eventRsvps.filter((rsvp) => rsvp.status === "going").length;
-  const maybeCount = eventRsvps.filter((rsvp) => rsvp.status === "maybe").length;
-  const statuses: RsvpStatus[] = ["going", "maybe", "declined"];
-  const statusText: Record<RsvpStatus, string> = { going: "Going", maybe: "Maybe", declined: "Can't go" };
-  const canceled = "status" in event && event.status === "canceled";
-
-  return (
-    <article className={`glass-panel event-card type-${event.type}${canceled ? " canceled" : ""}`}>
-      <div className="event-card-head">
-        <span className={`event-type-badge ${event.type}`}>{eventTypeLabels[event.type]}</span>
-        {canceled && <span className="event-canceled-badge">Canceled</span>}
-        {event.recurrence !== "none" && <span className="event-recurrence">{event.recurrence}</span>}
-        <span className="event-cost">{event.cost > 0 ? `$${event.cost}` : "Free"}</span>
-      </div>
-
-      <h3 className="event-title">{event.title}</h3>
-      <p className="event-when">{formatEventTime(event.startsAt, event.endsAt)}</p>
-
-      <p className="event-venue">
-        <strong>{event.venueName}</strong>
-        {event.venueAddress ? <span>{event.venueAddress}</span> : null}
-      </p>
-
-      <details className="event-details"><summary>Event details</summary>
-        {host && <p className="event-host">Hosted by {host.name}</p>}
-        <p className="event-desc">{event.description}</p>
-      </details>
-
-      <div className="event-meta">
-        <span>
-          <strong>{goingCount}</strong> going
-        </span>
-        <span>
-          <strong>{maybeCount}</strong> maybe
-        </span>
-        {event.capacity ? <span>Cap {event.capacity}</span> : null}
-      </div>
-
-      {canceled ? (
-        <p className="event-canceled-note" role="status">This event was canceled. RSVP changes are unavailable.</p>
-      ) : (
-        <div>
-          <button className="secondary-button rsvp-toggle" aria-expanded={rsvpOpen} onClick={() => setRsvpOpen(!rsvpOpen)}>{myRsvp ? `${statusText[myRsvp.status]} · Change RSVP` : "RSVP"}</button>
-          {rsvpOpen && <div className="event-rsvp">{statuses.map((status) => (
-            <button
-              key={status}
-              className={myRsvp?.status === status ? "rsvp-button active" : "rsvp-button"}
-              aria-pressed={myRsvp?.status === status}
-              onClick={() => { onRsvp(event.id, status); setRsvpOpen(false); }}
-            >
-              {statusText[status]}
-            </button>
-          ))}</div>}
-        </div>
-      )}
-
-      {!canceled && myRsvp?.status === "going" && Date.now() >= event.startsAt - 60 * 60 * 1000 && Date.now() <= (event.endsAt ?? event.startsAt + 3 * 60 * 60 * 1000) && (
-        <button
-          className={myRsvp.checkedIn ? "secondary-button checkin-button checked" : "secondary-button checkin-button"}
-          aria-pressed={myRsvp.checkedIn}
-          onClick={() => onToggleCheckIn(event.id)}
-        >
-          {myRsvp.checkedIn ? "✓ Checked in" : "Check in"}
-        </button>
-      )}
-    </article>
   );
 }
 
