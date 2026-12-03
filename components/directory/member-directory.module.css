@@ -162,65 +162,6 @@
   font-weight: 400;
 }
 
-/* ---------------------------------------------------------- list rows */
-
-.listCard {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--hair);
-  border-radius: 18px;
-  background: linear-gradient(165deg, #15171a, #0e1012);
-  list-style: none;
-}
-
-.listCard > li + li {
-  border-top: 1px solid var(--hair);
-}
-
-.aRow,
-.xHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 0;
-  color: var(--ink);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.aRow:hover,
-.xHead:hover {
-  background: var(--soft);
-}
-
-.xText {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.xText b,
-.xText small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.xText b {
-  font-size: 15px;
-}
-
-.xText small {
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .offerTag {
   display: inline-flex;
   flex: none;
@@ -239,36 +180,7 @@
   height: 12px;
 }
 
-.chev {
-  display: grid;
-  color: #5d6470;
-  transition: transform 0.2s;
-}
-
-.chev svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* Option A: A–Z sections */
-.alpha {
-  display: grid;
-  gap: 14px;
-}
-
-.letter {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 0 6px 6px;
-  color: #e9edf2;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-}
-
-/* Option B: table */
+/* --------------------------------------------------------------- table */
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--hair);
@@ -317,8 +229,75 @@
   gap: 10px;
 }
 
-.rowName b {
+.nameText {
+  display: grid;
+  min-width: 0;
+}
+
+.nameText b {
   font-weight: 600;
+}
+
+.subCat {
+  display: none;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catCell {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contactCell {
+  white-space: nowrap;
+}
+
+.table tbody tr:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: -2px;
+}
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sortBtn span {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.sortBtn:hover span,
+.sortBtn[data-active] span {
+  opacity: 1;
+}
+
+.sortBtn[data-active] {
+  color: #fff;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .dim {
@@ -353,79 +332,6 @@
 }
 
 .referSm svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* Option C: expandable rows */
-.xRow[data-open] {
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.xRow[data-open] .chev {
-  transform: rotate(90deg);
-}
-
-.xBody {
-  padding: 0 16px 14px 64px;
-  animation: open 0.2s ease-out;
-}
-
-@keyframes open {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-.xBody p {
-  margin: 0 0 10px;
-  color: #c9cfd7;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.xOffer {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: #ffb3b5 !important;
-  background: rgba(224, 52, 58, 0.1);
-}
-
-.xOffer svg {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  margin-top: 2px;
-}
-
-.xActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.xActions a,
-.xActions button:not(.referSm) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 999px;
-  color: var(--ink);
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.xActions svg {
   width: 14px;
   height: 14px;
 }
@@ -838,13 +744,46 @@
     flex: none;
   }
 
+  .table th:nth-child(2),
+  .table td:nth-child(2),
   .table th:nth-child(3),
   .table td:nth-child(3) {
     display: none;
   }
 
-  .xBody {
-    padding-left: 16px;
+  .table td {
+    padding: 8px 10px;
+  }
+
+  .subCat {
+    display: block;
+  }
+
+  .table {
+    table-layout: fixed;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    width: 56px;
+  }
+
+  .nameText b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rowName {
+    min-width: 0;
+  }
+
+  .referSm span {
+    display: none;
+  }
+
+  .referSm {
+    padding: 8px;
   }
 
   .profileLayer {

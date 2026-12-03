@@ -109,7 +109,7 @@ export function cleanOffer(offer: string) {
 
 /* ------------------------------------------------------------- directory */
 
-export type DirectoryVariant = "alpha" | "table" | "expand";
+type SortKey = "name" | "category";
 
 export function MemberDirectory({
   businesses,
@@ -122,7 +122,6 @@ export function MemberDirectory({
   onOpenBusiness,
   canRefer,
   onRefer,
-  variant = "alpha",
   spanish = false,
   allowOffers = true
 }: {
@@ -136,103 +135,38 @@ export function MemberDirectory({
   onOpenBusiness: (business: Business) => void;
   canRefer: (business: Business) => boolean;
   onRefer: (business: Business) => void;
-  variant?: DirectoryVariant;
   spanish?: boolean;
   allowOffers?: boolean;
 }) {
   const [offersOnly, setOffersOnly] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const t = (en: string, es: string) => (spanish ? es : en);
 
-  const visible = useMemo(
-    () => [...(offersOnly ? businesses.filter((b) => b.memberOffer) : businesses)].sort((a, b) => a.name.localeCompare(b.name)),
-    [businesses, offersOnly]
-  );
-  const groups = useMemo(() => {
-    const map = new Map<string, Business[]>();
-    for (const b of visible) {
-      const letter = /^[a-z]/i.test(b.name) ? b.name[0].toUpperCase() : "#";
-      map.set(letter, [...(map.get(letter) ?? []), b]);
-    }
-    return [...map.entries()];
-  }, [visible]);
+  const visible = useMemo(() => {
+    const list = offersOnly ? businesses.filter((b) => b.memberOffer) : [...businesses];
+    const value = (b: Business) => (sort.key === "name" ? b.name : `${directoryCategory(b.category)} ${b.name}`);
+    return list.sort((a, b) => value(a).localeCompare(value(b)) * sort.dir);
+  }, [businesses, offersOnly, sort]);
 
   const contactOf = (b: Business) => {
     const team = membersByBusiness.get(b.id) ?? [];
     return team.find((m) => m.isOwner) ?? team[0];
   };
-  const offerTag = (b: Business) =>
-    allowOffers && b.memberOffer ? <span className={styles.offerTag} title={cleanOffer(b.memberOffer)}>{DirIcon.tag}{t("Offer", "Oferta")}</span> : null;
 
-  const row = (b: Business) => {
-    const contact = contactOf(b);
-    if (variant === "table") {
-      return (
-        <tr key={b.id} onClick={() => onOpenBusiness(b)}>
-          <td>
-            <span className={styles.rowName}>
-              <BizLogo business={b} size="sm" />
-              <b>{b.name}</b>
-              {offerTag(b)}
-            </span>
-          </td>
-          <td className={styles.dim}>{directoryCategory(b.category)}</td>
-          <td className={styles.dim}>{contact?.name ?? "—"}</td>
-          <td className={styles.rowEnd}>
-            {canRefer(b) && (
-              <button type="button" className={styles.referSm} onClick={(e) => { e.stopPropagation(); onRefer(b); }} aria-label={`${t("Refer to", "Referir a")} ${b.name}`}>
-                {DirIcon.referral}{t("Refer", "Referir")}
-              </button>
-            )}
-          </td>
-        </tr>
-      );
-    }
-    if (variant === "expand") {
-      const isOpen = open === b.id;
-      return (
-        <li key={b.id} className={styles.xRow} data-open={isOpen || undefined}>
-          <button type="button" className={styles.xHead} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : b.id)}>
-            <BizLogo business={b} size="sm" />
-            <span className={styles.xText}>
-              <b>{b.name}</b>
-              <small>{directoryCategory(b.category)}{contact ? ` · ${contact.name}` : ""}</small>
-            </span>
-            {offerTag(b)}
-            <span className={styles.chev} aria-hidden>{DirIcon.chevron}</span>
-          </button>
-          {isOpen && (
-            <div className={styles.xBody}>
-              <p>{b.description}</p>
-              {allowOffers && b.memberOffer && <p className={styles.xOffer}>{DirIcon.tag}{cleanOffer(b.memberOffer)}</p>}
-              <div className={styles.xActions}>
-                {canRefer(b) && <button type="button" className={styles.referSm} onClick={() => onRefer(b)}>{DirIcon.referral}{t("Refer", "Referir")}</button>}
-                {contact?.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}>{DirIcon.phone}{t("Call", "Llamar")}</a>}
-                {contact?.email && <a href={`mailto:${contact.email}`}>{DirIcon.mail}{t("Email", "Correo")}</a>}
-                <button type="button" onClick={() => onOpenBusiness(b)}>{t("Full profile", "Perfil")}</button>
-              </div>
-            </div>
-          )}
-        </li>
-      );
-    }
+  const sortHeader = (key: SortKey, label: string) => {
+    const active = sort.key === key;
     return (
-      <li key={b.id}>
-        <button type="button" className={styles.aRow} onClick={() => onOpenBusiness(b)}>
-          <BizLogo business={b} size="sm" />
-          <span className={styles.xText}>
-            <b>{b.name}</b>
-            <small>{directoryCategory(b.category)}{contact ? ` · ${contact.name}` : ""}</small>
-          </span>
-          {offerTag(b)}
-          <span className={styles.chev} aria-hidden>{DirIcon.chevron}</span>
+      <th aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+        <button type="button" className={styles.sortBtn} data-active={active || undefined} onClick={() => setSort({ key, dir: active ? (sort.dir === 1 ? -1 : 1) : 1 })}>
+          {label}
+          <span aria-hidden>{active && sort.dir === -1 ? "↓" : "↑"}</span>
         </button>
-      </li>
+      </th>
     );
   };
 
   return (
-    <section className={styles.dir} data-variant={variant} aria-label={t("Member directory", "Directorio de miembros")}>
+    <section className={styles.dir} aria-label={t("Member directory", "Directorio de miembros")}>
       <div className={styles.bar}>
         <label className={styles.search}>
           {DirIcon.search}
@@ -258,29 +192,57 @@ export function MemberDirectory({
         {visible.length} {offersOnly ? t("members with offers", "con ofertas") : t("members", "miembros")}
       </p>
 
-      {variant === "table" ? (
+      {visible.length > 0 ? (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
-              <tr><th>{t("Business", "Negocio")}</th><th>{t("Category", "Categoría")}</th><th>{t("Contact", "Contacto")}</th><th /></tr>
+              <tr>
+                {sortHeader("name", t("Business", "Negocio"))}
+                {sortHeader("category", t("Category", "Categoría"))}
+                <th>{t("Contact", "Contacto")}</th>
+                <th><span className={styles.srOnly}>{t("Actions", "Acciones")}</span></th>
+              </tr>
             </thead>
-            <tbody>{visible.map(row)}</tbody>
+            <tbody>
+              {visible.map((b) => {
+                const contact = contactOf(b);
+                const category = directoryCategory(b.category);
+                return (
+                  <tr
+                    key={b.id}
+                    tabIndex={0}
+                    aria-label={`${b.name}, ${category}`}
+                    onClick={() => onOpenBusiness(b)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenBusiness(b); } }}
+                  >
+                    <td>
+                      <span className={styles.rowName}>
+                        <BizLogo business={b} size="sm" />
+                        <span className={styles.nameText}>
+                          <b>{b.name}</b>
+                          <small className={styles.subCat}>{category}</small>
+                        </span>
+                        {allowOffers && b.memberOffer && (
+                          <span className={styles.offerTag} title={cleanOffer(b.memberOffer)}>{DirIcon.tag}{t("Offer", "Oferta")}</span>
+                        )}
+                      </span>
+                    </td>
+                    <td className={`${styles.dim} ${styles.catCell}`}>{category}</td>
+                    <td className={`${styles.dim} ${styles.contactCell}`}>{contact?.name ?? "—"}</td>
+                    <td className={styles.rowEnd}>
+                      {canRefer(b) && (
+                        <button type="button" className={styles.referSm} onClick={(e) => { e.stopPropagation(); onRefer(b); }} onKeyDown={(e) => e.stopPropagation()} aria-label={`${t("Refer to", "Referir a")} ${b.name}`}>
+                          {DirIcon.referral}<span>{t("Refer", "Referir")}</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
           </table>
         </div>
-      ) : variant === "expand" ? (
-        <ul className={styles.listCard}>{visible.map(row)}</ul>
       ) : (
-        <div className={styles.alpha}>
-          {groups.map(([letter, list]) => (
-            <section key={letter} className={styles.letterGroup} aria-label={letter}>
-              <h4 className={styles.letter}>{letter}</h4>
-              <ul className={styles.listCard}>{list.map(row)}</ul>
-            </section>
-          ))}
-        </div>
-      )}
-
-      {visible.length === 0 && (
         <div className={styles.empty}>
           <strong>{t("No members match", "Ningún miembro coincide")}</strong>
           <button type="button" onClick={() => { onSearch(""); onCategoryFilter("all"); setOffersOnly(false); }}>{t("Clear filters", "Borrar filtros")}</button>

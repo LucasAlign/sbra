@@ -8,7 +8,7 @@ import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
-import { BusinessProfile, MemberDirectory, type DirectoryVariant, type ProfileTab } from "./directory/member-directory";
+import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
 import { InstantSavings } from "./savings/instant-savings";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
@@ -872,13 +872,6 @@ export function SBRAApp() {
     () => Array.from(new Set(businesses.map((business) => directoryCategory(business.category)))).sort(),
     [businesses]
   );
-
-  // Directory layout option for previewing (#dirlayout=alpha|table|expand).
-  const directoryVariant: DirectoryVariant = (() => {
-    if (typeof window === "undefined") return "alpha";
-    const value = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("dirlayout");
-    return value === "table" || value === "expand" ? value : "alpha";
-  })();
 
   const filteredBusinesses = useMemo(() => {
     return businesses.filter((business) => {
@@ -2051,7 +2044,6 @@ export function SBRAApp() {
               eligibleReferralMembers(membersByBusiness.get(business.id) ?? [], currentMember?.id ?? "").length > 0
             }
             onRefer={openReferralForBusiness}
-            variant={directoryVariant}
             spanish={brand.spanish}
             allowOffers={!brand.directoryOnly}
           />
