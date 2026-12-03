@@ -13,6 +13,7 @@ import { InstantSavings } from "./savings/instant-savings";
 import { LibraryView } from "./library/library-view";
 import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { SupportPage } from "./support/support-page";
+import { ProfilePage } from "./profile/profile-page";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -2146,7 +2147,25 @@ export function SBRAApp() {
           />
         )}
         {!brand.directoryOnly && activeView === "profile" && (
-          <ProfileView member={currentMember} business={currentBusiness} onEdit={openMemberEditor} />
+          <ProfilePage
+            member={currentMember}
+            business={currentBusiness}
+            tierLabel={currentBusiness ? tierLabels[currentBusiness.tier] : undefined}
+            stats={{
+              given: referrals.filter((r) => r.giverId === currentMember?.id).length,
+              received: referrals.filter((r) => r.receiverId === currentMember?.id).length,
+              won: referrals.filter((r) => r.status === "won" && (r.giverId === currentMember?.id || r.receiverId === currentMember?.id)).length,
+              posts: posts.filter((post) => post.authorId === currentMember?.id).length
+            }}
+            upcoming={events
+              .filter((event) => event.status !== "canceled" && event.startsAt >= Date.now() - 3600_000 && rsvps.some((r) => r.eventId === event.id && r.memberId === currentMember?.id && r.status === "going"))
+              .sort((a, b) => a.startsAt - b.startsAt)
+              .slice(0, 3)}
+            onEdit={() => currentMember && openMemberEditor(currentMember)}
+            onOpenBusiness={currentBusiness ? () => openBusiness(currentBusiness) : undefined}
+            onGo={(view) => selectNav(view)}
+            onSignOut={() => void signOutCurrentUser()}
+          />
         )}
         {!brand.directoryOnly && activeView === "admin" && role === "admin" && (
           <AdminView
@@ -4597,60 +4616,6 @@ function DocTemplatesTool({ currentBusiness }: { currentBusiness?: Business }) {
         </section>
       ))}
     </div>
-  );
-}
-
-function ProfileView({
-  member,
-  business,
-  onEdit
-}: {
-  member?: Member;
-  business?: Business;
-  onEdit: (member: Member) => void;
-}) {
-  if (!member) {
-    return (
-      <section className="glass-panel profile-card standalone-profile">
-        <p className="section-label">My profile</p>
-        <h3>No profile yet</h3>
-      </section>
-    );
-  }
-
-  const profileFields = [member.name, member.title, member.email, member.phone, member.bio, business?.servicesOffered, business?.referralsWanted];
-  const completeFields = profileFields.filter((field) => Boolean(field?.trim())).length;
-  const completion = Math.round((completeFields / profileFields.length) * 100);
-
-  return (
-    <section className="glass-panel profile-card standalone-profile">
-      <div className="profile-hero gradient-a" />
-      <div className="avatar floating">{initials(member.name)}</div>
-      <p className="section-label">My profile</p>
-      <h3>{member.name}</h3>
-      <p>
-        {member.title}
-        {business ? ` · ${business.name}` : ""}
-      </p>
-      <div className="tag-row">
-        {member.isOwner && <span>Owner</span>}
-        {business && <span>{business.category}</span>}
-        {business && <span>{tierLabels[business.tier]}</span>}
-      </div>
-      <p>{member.bio}</p>
-      <div className="profile-completion">
-        <div><strong>Profile strength</strong><span>{completion}% complete</span></div>
-        <div className="learning-progress"><span style={{ width: `${completion}%` }} /></div>
-        {completion < 100 && <p>Add your phone, bio, services, and ideal referrals so members know when to contact you.</p>}
-      </div>
-      <div className="profile-contact">
-        <span>{member.email}</span>
-        <span>{member.phone}</span>
-      </div>
-      <button className="primary-button profile-edit" onClick={() => onEdit(member)}>
-        Edit Profile
-      </button>
-    </section>
   );
 }
 
