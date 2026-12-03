@@ -2062,6 +2062,12 @@ button {
   background: var(--tint, rgba(255, 255, 255, 0.051));
   font-size: 28px;
 }
+
+.tool-detail-icon svg {
+  width: 26px;
+  height: 26px;
+  color: var(--accent, #c9cfd7);
+}
 .tool-detail h3 { margin: 2px 0 0; }
 .tool-detail-copy { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .tool-detail-note {

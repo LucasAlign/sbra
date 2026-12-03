@@ -11,6 +11,7 @@ import { LiveFeed } from "./live/live-feed";
 import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
 import { InstantSavings } from "./savings/instant-savings";
 import { LibraryView } from "./library/library-view";
+import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -2449,8 +2450,6 @@ function ToolsView({
   initialToolId?: string | null;
   onInitialToolConsumed?: () => void;
 }) {
-  const [activeCategory, setActiveCategory] = useState<string>("all");
-  const [query, setQuery] = useState("");
   const [openTool, setOpenTool] = useState<ToolDef | null>(null);
 
   // A home-page quick link can request a specific tool: open it, then clear the
@@ -2458,7 +2457,10 @@ function ToolsView({
   useEffect(() => {
     if (!initialToolId) return;
     const match = toolCategories.flatMap((category) => category.tools).find((tool) => tool.id === initialToolId);
-    if (match) setOpenTool(match);
+    if (match) {
+      rememberTool(match.id);
+      setOpenTool(match);
+    }
     onInitialToolConsumed?.();
   }, [initialToolId, onInitialToolConsumed]);
   const [exportNote, setExportNote] = useState("");
@@ -2499,20 +2501,6 @@ function ToolsView({
     setPendingImport(null);
     flashNote(result.message);
   }
-
-  const toolCount = toolCategories.reduce((sum, category) => sum + category.tools.length, 0);
-  const q = query.trim().toLowerCase();
-  const shownCategories = (activeCategory === "all"
-    ? toolCategories
-    : toolCategories.filter((category) => category.key === activeCategory)
-  )
-    .map((category) => ({
-      ...category,
-      tools: category.tools.filter(
-        (tool) => !q || `${tool.name} ${tool.tagline} ${tool.description}`.toLowerCase().includes(q)
-      )
-    }))
-    .filter((category) => category.tools.length > 0);
 
   if (openTool) {
     const back = (
@@ -2572,7 +2560,7 @@ function ToolsView({
       >
         {back}
         <article className="glass-panel tool-detail-hero">
-          <span className="tool-detail-icon" aria-hidden="true">{openTool.icon}</span>
+          <span className="tool-detail-icon" aria-hidden="true">{toolIcon(openTool.id)}</span>
           <div className="tool-detail-hero-text">
             <p className="section-label">{openCategory?.title ?? "Member tool"}</p>
             <h3>{openTool.name}</h3>
@@ -2586,65 +2574,32 @@ function ToolsView({
 
   return (
     <section className="tools-page">
-      <article className="glass-panel tools-hero">
-        <div className="tools-hero-main">
-          <p className="section-label">Member toolkit</p>
-          <h3>Power tools to run and grow your business</h3>
-          <p>Calculators, generators, and templates for growing your business.</p>
-        </div>
-        <div className="tools-hero-stats" aria-hidden="true">
-          <div><strong>{toolCount}</strong><span>Tools</span></div>
-          <div className="stat-divider" />
-          <div><strong>{toolCategories.length}</strong><span>Categories</span></div>
-        </div>
-      </article>
-
-      <div className="tools-toolbar">
-        <div className="tools-search">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            value={query}
-            placeholder="Search tools…"
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search tools"
-          />
-          {query && <button className="tools-search-clear" onClick={() => setQuery("")} aria-label="Clear search">×</button>}
-        </div>
-        <div className="tools-filters" role="tablist" aria-label="Tool categories">
-          <button
-            className={activeCategory === "all" ? "tool-chip active" : "tool-chip"}
-            onClick={() => setActiveCategory("all")}
-          >
-            All
-          </button>
-          {toolCategories.map((category) => (
-            <button
-              key={category.key}
-              className={activeCategory === category.key ? "tool-chip active" : "tool-chip"}
-              onClick={() => setActiveCategory(category.key)}
-            >
-              {category.title}
-            </button>
-          ))}
-        </div>
-        <button className="secondary-button tools-export" onClick={handleExport}>Export my data</button>
-        <button className="secondary-button" onClick={() => importInputRef.current?.click()}>Import</button>
-        <input
-          ref={importInputRef}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) handleImportFile(file);
-            event.target.value = "";
-          }}
-        />
-      </div>
-      {exportNote && <p className="tool-hint tools-export-note">{exportNote}</p>}
+      <ToolsHub
+        categories={toolCategories}
+        accents={categoryStyle}
+        built={BUILT_TOOLS}
+        onOpen={(id) => {
+          const tool = toolCategories.flatMap((category) => category.tools).find((t) => t.id === id);
+          if (tool) {
+            rememberTool(tool.id);
+            setOpenTool(tool);
+          }
+        }}
+        onExport={handleExport}
+        onImport={() => importInputRef.current?.click()}
+        note={exportNote}
+      />
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) handleImportFile(file);
+          event.target.value = "";
+        }}
+      />
 
       {pendingImport && (
         <div ref={importDialogRef} tabIndex={-1} className="import-overlay" role="dialog" aria-modal="true" aria-label="Confirm import">
@@ -2668,44 +2623,6 @@ function ToolsView({
           </div>
         </div>
       )}
-
-      {shownCategories.length === 0 && (
-        <article className="glass-panel tool-panel tools-empty">
-          <p>No tools match “{query}”.</p>
-          <button className="secondary-button" onClick={() => setQuery("")}>Clear search</button>
-        </article>
-      )}
-
-      {shownCategories.map((category) => {
-        const style = categoryStyle[category.key];
-        return (
-          <section className="tool-category" key={category.key} aria-labelledby={`tool-cat-${category.key}`}>
-            <div className="tool-category-head">
-              <h4 id={`tool-cat-${category.key}`}>
-                {category.title}
-                <span className="tool-cat-count">{category.tools.length} {category.tools.length === 1 ? "tool" : "tools"}</span>
-              </h4>
-              <p>{category.blurb}</p>
-            </div>
-            <div className="tools-grid">
-              {category.tools.map((tool) => (
-                <button
-                  className="glass-panel tool-card"
-                  key={tool.id}
-                  onClick={() => setOpenTool(tool)}
-                  style={style ? ({ ["--accent" as string]: style.accent, ["--tint" as string]: style.tint }) : undefined}
-                >
-                  <span className="tool-card-icon" aria-hidden="true">{tool.icon}</span>
-                  {!BUILT_TOOLS.has(tool.id) && <span className="tool-card-status">Soon</span>}
-                  <h5>{tool.name}</h5>
-                  <p>{tool.tagline}</p>
-                  <span className="tool-card-open">{BUILT_TOOLS.has(tool.id) ? "Open" : "Preview"} <span className="tool-card-arrow" aria-hidden="true">→</span></span>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
     </section>
   );
 }
