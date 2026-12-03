@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Business, Comment, CommunityEvent, CommunityPost, PostAttachment, Reaction, ReactionType, Referral } from "@/lib/types";
 import { postCategories } from "@/lib/types";
 import { initials } from "@/lib/seed-data";
@@ -194,13 +194,6 @@ export function LiveFeed(props: LiveFeedProps) {
 
   return (
     <div className={styles.live}>
-      <nav className={styles.quick} aria-label="Quick actions">
-        <QuickAction icon={Icon.search} label="Find a member" hint="Search businesses and services" onClick={props.onFindMember} />
-        <QuickAction icon={Icon.referral} label="Give a referral" hint="Connect a lead with a member" onClick={props.onGiveReferral} />
-        <QuickAction icon={Icon.events} label="View events" hint="RSVP to upcoming gatherings" onClick={props.onViewEvents} />
-        <QuickAction icon={Icon.tools} label="Tools" hint="Invoices, pricing, CRM and more" onClick={props.onOpenTools} />
-      </nav>
-
       <div className={styles.layout}>
         <div className={styles.feed}>
           {/* Stories */}
@@ -237,7 +230,7 @@ export function LiveFeed(props: LiveFeedProps) {
           </section>
 
           {/* Composer */}
-          <section className={styles.card + " " + styles.composer} aria-label="Create a post">
+          <section className={styles.card + " " + styles.composer} data-open={props.composerOpen || undefined} aria-label="Create a post">
             <div className={styles.composerTop}>
               <span className={styles.avatar}>{initials(props.currentName || "SB")}</span>
               {props.composerOpen ? (
@@ -251,8 +244,16 @@ export function LiveFeed(props: LiveFeedProps) {
                 />
               ) : (
                 <button type="button" className={styles.composerPrompt} onClick={() => props.onOpenComposer()}>
-                  What's happening{props.currentBusiness ? ` at ${props.currentBusiness}` : ""}, {firstName}?
+                  Share a win, pitch or question, {firstName}…
                 </button>
+              )}
+              {!props.composerOpen && (
+                <span className={styles.composerQuick}>
+                  <button type="button" aria-label="Add a photo" title="Photo" onClick={() => fileRef.current?.click()}><span className={styles.green}>{Icon.photo}</span></button>
+                  <button type="button" aria-label="Share a win" title="Win" onClick={() => props.onOpenComposer("Win")}><span className={styles.gold}>{Icon.trophy}</span></button>
+                  <button type="button" aria-label="Make a pitch" title="Pitch" onClick={() => props.onOpenComposer("The Pitch")}><span className={styles.red}>{Icon.mic}</span></button>
+                  <button type="button" aria-label="Ask a question" title="Ask" onClick={() => props.onOpenComposer("Question")}><span className={styles.blue}>{Icon.ask}</span></button>
+                </span>
               )}
             </div>
 
@@ -280,11 +281,8 @@ export function LiveFeed(props: LiveFeedProps) {
               </div>
             )}
 
-            <div className={styles.composerBar}>
+            <div className={styles.composerBar} hidden={!props.composerOpen}>
               <button type="button" onClick={() => fileRef.current?.click()}><span className={styles.green}>{Icon.photo}</span>Photo</button>
-              <button type="button" onClick={() => props.onOpenComposer("Win")}><span className={styles.gold}>{Icon.trophy}</span>Win</button>
-              <button type="button" onClick={() => props.onOpenComposer("The Pitch")}><span className={styles.red}>{Icon.mic}</span>Pitch</button>
-              <button type="button" onClick={() => props.onOpenComposer("Question")}><span className={styles.blue}>{Icon.ask}</span>Ask</button>
               <input
                 ref={fileRef}
                 type="file"
@@ -428,15 +426,6 @@ export function LiveFeed(props: LiveFeedProps) {
   );
 }
 
-function QuickAction({ icon, label, hint, onClick }: { icon: ReactNode; label: string; hint: string; onClick: () => void }) {
-  return (
-    <button type="button" className={styles.quickAction} onClick={onClick} title={hint}>
-      <span className={styles.quickIcon}>{icon}</span>
-      {label}
-    </button>
-  );
-}
-
 /* --------------------------------------------------------------- a post */
 
 function PostCard({
@@ -497,7 +486,7 @@ function PostCard({
   const pics = images(post);
   const files = (post.attachments ?? []).filter((a) => !(a.kind === "image" && a.url));
   const long = post.body.length > 240;
-  const preview = threadOpen ? comments : comments.slice(-2);
+  const preview = threadOpen ? comments : comments.slice(-1);
 
   const react = (type: ReactionType) => {
     setPicker(false);
@@ -628,22 +617,6 @@ function PostCard({
         </div>
       )}
 
-      {(total > 0 || comments.length > 0) && (
-        <div className={styles.summary}>
-          {total > 0 && (
-            <span className={styles.summaryReacts}>
-              <span className={styles.stack}>{typesShown.map((t) => <i key={t}>{reactionOf(t).emoji}</i>)}</span>
-              {othersLabel}
-            </span>
-          )}
-          {comments.length > 0 && (
-            <button type="button" onClick={onToggleThread}>
-              {comments.length} {comments.length === 1 ? "comment" : "comments"}
-            </button>
-          )}
-        </div>
-      )}
-
       <div className={styles.actions}>
         <span className={styles.reactWrap} onMouseEnter={showPicker} onMouseLeave={hidePicker}>
           {picker && (
@@ -661,13 +634,14 @@ function PostCard({
             data-on={mine ? mine.type : undefined}
             aria-label={mine ? `Remove your ${reactionOf(mine.type).label.toLowerCase()} reaction` : "Celebrate post"}
             aria-pressed={Boolean(mine)}
+            title={total > 0 ? `${othersLabel} · ${typesShown.map((t) => reactionOf(t).emoji).join(" ")}` : undefined}
             onClick={() => react(mine?.type ?? "celebrate")}
             onTouchStart={showPicker}
             onTouchEnd={() => window.clearTimeout(pressTimer.current)}
             onContextMenu={(e) => e.preventDefault()}
           >
             {mine && mine.type !== "celebrate" ? <span className={styles.emoji}>{reactionOf(mine.type).emoji}</span> : Icon.heart}
-            <span>{mine ? reactionOf(mine.type).label : "Celebrate"}</span>
+            <span>{total > 0 ? total.toLocaleString() : "Celebrate"}</span>
           </button>
         </span>
         <button
@@ -680,12 +654,13 @@ function PostCard({
           }}
         >
           {Icon.comment}
-          <span>Comment</span>
+          <span>{comments.length > 0 ? comments.length : "Comment"}</span>
         </button>
         <button type="button" className={styles.action} aria-label="Share post" onClick={onShare}>
           {Icon.share}
           <span>Share</span>
         </button>
+
         <button type="button" className={`${styles.action} ${styles.save}`} aria-label={saved ? "Remove from saved" : "Save post"} aria-pressed={saved} data-on={saved || undefined} onClick={onSave}>
           {Icon.bookmark}
         </button>
@@ -693,7 +668,7 @@ function PostCard({
 
       {(preview.length > 0 || threadOpen) && (
         <div className={styles.comments}>
-          {!threadOpen && comments.length > 2 && (
+          {!threadOpen && comments.length > 1 && (
             <button type="button" className={styles.viewAll} onClick={onToggleThread}>
               View all {comments.length} comments
             </button>
@@ -710,7 +685,7 @@ function PostCard({
         </div>
       )}
 
-      <form
+      {threadOpen && <form
         className={styles.reply}
         onSubmit={(e) => {
           e.preventDefault();
@@ -720,7 +695,7 @@ function PostCard({
         <span className={styles.avatarXs}>{initials(currentName || "SB")}</span>
         <input ref={commentRef} aria-label="Add a comment" placeholder="Add a comment…" value={draft} onChange={(e) => onDraft(e.target.value)} />
         {draft.trim() && <button type="submit">Post</button>}
-      </form>
+      </form>}
     </article>
   );
 }
