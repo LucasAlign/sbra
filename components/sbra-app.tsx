@@ -9,9 +9,10 @@ import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
 import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
-import { InstantSavings, isMemberBenefit } from "./savings/instant-savings";
+import { InstantSavings } from "./savings/instant-savings";
 import { LibraryView } from "./library/library-view";
 import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
+import { SupportPage } from "./support/support-page";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -2132,8 +2133,9 @@ export function SBRAApp() {
           />
         )}
         {!brand.directoryOnly && activeView === "support" && (
-          <SupportView
+          <SupportPage
             requests={requests}
+            categories={supportCategories}
             selectedCategory={supportCategory}
             detail={supportDetail}
             onCategory={setSupportCategory}
@@ -4595,129 +4597,6 @@ function DocTemplatesTool({ currentBusiness }: { currentBusiness?: Business }) {
         </section>
       ))}
     </div>
-  );
-}
-
-function LibraryEmpty() {
-  return <div className="glass-panel learning-library-empty"><strong>No resources found.</strong><span>Try a different keyword or topic.</span></div>;
-}
-
-function SupportView({
-  focusRequest,
-  onRequestFocused,
-  requests,
-  selectedCategory,
-  detail,
-  onCategory,
-  onDetail,
-  onCreateRequest
-}: {
-  focusRequest: boolean;
-  onRequestFocused: () => void;
-  requests: SupportRequest[];
-  selectedCategory: string;
-  detail: string;
-  onCategory: (value: string) => void;
-  onDetail: (value: string) => void;
-  onCreateRequest: () => void;
-}) {
-  const requestRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!focusRequest) return;
-    const frame = requestAnimationFrame(() => {
-      requestRef.current?.focus({ preventScroll: true });
-      requestRef.current?.closest("section")?.scrollIntoView({ block: "start" });
-      onRequestFocused();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [focusRequest, onRequestFocused]);
-  const [resourceQuery, setResourceQuery] = useState("");
-  const [resourceGroup, setResourceGroup] = useState("All resources");
-  // Insurance, phone systems and discounts are shown under Instant Savings.
-  const programResources = sbraSupportResources.filter((resource) => !isMemberBenefit(resource));
-  const supportGroups = ["All resources", ...new Set(programResources.map((resource) => resource.group))];
-  const normalizedQuery = resourceQuery.trim().toLowerCase();
-  const visibleResources = programResources.filter((resource) =>
-    (resourceGroup === "All resources" || resource.group === resourceGroup) &&
-    `${resource.title} ${resource.description}`.toLowerCase().includes(normalizedQuery)
-  );
-  return (
-    <section className="support-page">
-      <section className="glass-panel support-contact-hero">
-        <div>
-          <p className="section-label">SBRA Help Center</p>
-          <h3>A little guidance. A real connection.</h3>
-          <p>Connect with the SBRA team for help with your membership, benefits, or next business opportunity.</p>
-        </div>
-        <div className="support-contact-actions">
-          <a className="primary-button" href="tel:+18148087272">Call 814-808-7272</a>
-          <a className="secondary-button" href="mailto:gseibert@sbrassociation.com">Email SBRA</a>
-          <a className="secondary-button" href="https://www.sbrassociation.com/contact" target="_blank" rel="noreferrer">Visit contact page ↗</a>
-        </div>
-      </section>
-      <div className="support-layout">
-        <section className="glass-panel support-card">
-        <p className="section-label">Request support</p>
-        <h3>{selectedCategory === "Event proposal" ? "Propose an event" : "Contact the SBRA team"}</h3>
-        <p className="support-intro">Choose a topic and briefly describe what you need. Staff will follow up through your member email.</p>
-        <div className="support-buttons">
-          {!supportCategories.includes(selectedCategory) && <button className="active">{selectedCategory}</button>}
-          {supportCategories.map((item) => (
-            <button className={item === selectedCategory ? "active" : ""} key={item} onClick={() => onCategory(item)}>
-              {item}
-            </button>
-          ))}
-        </div>
-        <textarea
-          ref={requestRef}
-          className="support-detail"
-          aria-label="Support request detail"
-          placeholder="Tell us what happened, what you expected, and any deadline we should know about..."
-          value={detail}
-          onChange={(event) => onDetail(event.target.value)}
-        />
-        <button className="primary-button request-submit" onClick={onCreateRequest}>
-          Send to SBRA staff
-        </button>
-        </section>
-        <section className="glass-panel support-card">
-        <p className="section-label">Open requests</p>
-        {requests.map((request) => (
-          <div className="request-row" key={request.id}>
-            <div>
-              <strong>{request.title}</strong>
-              <small>{request.detail}</small>
-            </div>
-            <span>{request.status}</span>
-          </div>
-        ))}
-        </section>
-      </div>
-      <section className="support-resource-library" aria-labelledby="support-resource-title">
-        <div className="podcast-heading">
-          <div><p className="section-label">Member support documentation</p><h3 id="support-resource-title">Find the right resource</h3></div>
-          <span>{programResources.length} official SBRA resources</span>
-        </div>
-        <div className="learning-library-controls">
-          <label className="learning-search"><span className="sr-only">Search support resources</span><input value={resourceQuery} onChange={(event) => setResourceQuery(event.target.value)} placeholder="Search support…" /></label>
-          <div className="learning-topic-row" aria-label="Support resource groups">
-            {supportGroups.map((group) => <button key={group} className={resourceGroup === group ? "tool-chip active" : "tool-chip"} onClick={() => setResourceGroup(group)}>{group}</button>)}
-          </div>
-        </div>
-        <div className="support-resource-grid">
-          {visibleResources.map((resource) => (
-            <a className="glass-panel support-resource-card" href={resource.url} target="_blank" rel="noreferrer" key={resource.url}>
-              <small>{resource.group}</small>
-              {resource.access && <span className="support-access-badge">{resource.access}</span>}
-              <h4>{resource.title}</h4>
-              <p>{resource.description}</p>
-              <strong>Open official resource ↗</strong>
-            </a>
-          ))}
-        </div>
-        {!visibleResources.length && <LibraryEmpty />}
-      </section>
-    </section>
   );
 }
 

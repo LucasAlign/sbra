@@ -694,7 +694,7 @@ export const viewTitles = {
   events: "Events & Mingles",
   learn: "Library",
   tools: "Business Tools",
-  support: "Support Center",
+  support: "Programs & Help",
   profile: "My Profile",
   admin: "Admin Portal"
 } as const;
