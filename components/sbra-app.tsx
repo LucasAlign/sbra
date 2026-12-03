@@ -8,6 +8,7 @@ import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
+import { BusinessProfile, MemberDirectory, type DirectoryVariant } from "./directory/member-directory";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -869,6 +870,13 @@ export function SBRAApp() {
     () => Array.from(new Set(businesses.map((business) => directoryCategory(business.category)))).sort(),
     [businesses]
   );
+
+  // Directory layout option for previewing (#dirlayout=alpha|table|expand).
+  const directoryVariant: DirectoryVariant = (() => {
+    if (typeof window === "undefined") return "alpha";
+    const value = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("dirlayout");
+    return value === "table" || value === "expand" ? value : "alpha";
+  })();
 
   const filteredBusinesses = useMemo(() => {
     return businesses.filter((business) => {
@@ -2018,7 +2026,7 @@ export function SBRAApp() {
           />
         )}
         {activeView === "directory" && (
-          <DirectoryView
+          <MemberDirectory
             businesses={filteredBusinesses}
             membersByBusiness={membersByBusiness}
             categories={categories}
@@ -2027,9 +2035,14 @@ export function SBRAApp() {
             onCategoryFilter={setCategoryFilter}
             onSearch={setSearch}
             onOpenBusiness={openBusiness}
+            canRefer={(business) =>
+              !brand.directoryOnly && business.id !== currentMember?.businessId &&
+              eligibleReferralMembers(membersByBusiness.get(business.id) ?? [], currentMember?.id ?? "").length > 0
+            }
+            onRefer={openReferralForBusiness}
+            variant={directoryVariant}
             spanish={brand.spanish}
             allowOffers={!brand.directoryOnly}
-            compact={preferences.compactDirectoryCards}
           />
         )}
         {!brand.directoryOnly && activeView === "referrals" && (
@@ -2150,9 +2163,10 @@ export function SBRAApp() {
       {moreOpen && <div id="mobile-more-menu" className="mobile-more-menu glass-panel">{mobileMoreNav.map((item) => <button key={item.key} className={activeView === item.key ? "active" : ""} onClick={() => selectNav(item.key)}><NavIcon icon={item.icon} /><span>{item.label}</span></button>)}<button onClick={() => void signOutCurrentUser()}>Sign out</button></div>}
 
       {activeBusiness && (
-        <BusinessModal
+        <BusinessProfile
           business={activeBusiness}
           members={membersByBusiness.get(activeBusiness.id) ?? []}
+          posts={posts.filter((post) => !post.hidden && post.businessName === activeBusiness.name)}
           onClose={() => setActiveBusiness(null)}
           spanish={brand.spanish}
           onGiveReferral={
@@ -2378,207 +2392,6 @@ function UtilityIcon({ icon }: { icon: "bell" | "settings" | "paperclip" }) {
     <svg {...common}>
       <path d="m21.4 11.6-8.5 8.5a6 6 0 0 1-8.5-8.5l8.9-8.9a4 4 0 0 1 5.7 5.7l-8.9 8.9a2 2 0 0 1-2.8-2.8l8.5-8.5" />
     </svg>
-  );
-}
-
-function DirectoryView({
-  businesses,
-  membersByBusiness,
-  categories,
-  categoryFilter,
-  search,
-  onCategoryFilter,
-  onSearch,
-  onOpenBusiness,
-  spanish = false,
-  allowOffers = true,
-  compact = false
-}: {
-  businesses: Business[];
-  membersByBusiness: Map<string, Member[]>;
-  categories: string[];
-  categoryFilter: string;
-  search: string;
-  onCategoryFilter: (value: string) => void;
-  onSearch: (value: string) => void;
-  onOpenBusiness: (business: Business) => void;
-  spanish?: boolean;
-  allowOffers?: boolean;
-  compact?: boolean;
-}) {
-  const [offersOnly, setOffersOnly] = useState(false);
-  const visibleBusinesses = allowOffers && offersOnly ? businesses.filter((business) => business.memberOffer) : businesses;
-
-  return (
-    <section className={compact ? "directory-view compact" : "directory-view"}>
-      {allowOffers && <div className="view-switch" role="group" aria-label="Directory view">
-        <button aria-pressed={!offersOnly} onClick={() => setOffersOnly(false)}>All members</button>
-        <button aria-pressed={offersOnly} onClick={() => setOffersOnly(true)}>Member offers</button>
-      </div>}
-      <div className="glass-panel toolbar">
-        <input
-          aria-label={spanish ? "Buscar negocios miembros" : "Search member businesses"}
-          placeholder={spanish ? "Buscar por negocio, servicio o necesidad..." : "Search by business, service, or referral need..."}
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-        <select aria-label={spanish ? "Filtrar por categoría" : "Filter by category"} value={categoryFilter} onChange={(event) => onCategoryFilter(event.target.value)}>
-          <option value="all">{spanish ? "Todas las categorías" : "All categories"}</option>
-          {categories.map((category) => (
-            <option value={category} key={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-      </div>
-      <p className="result-count" role="status">{visibleBusinesses.length} {spanish ? "negocios" : offersOnly ? "member offers" : "member businesses"}</p>
-      <div className="biz-grid">
-        {visibleBusinesses.map((business) => {
-          const primaryContact = (membersByBusiness.get(business.id) ?? []).find((member) => member.isOwner)
-            ?? (membersByBusiness.get(business.id) ?? [])[0];
-          return (
-            <button className="glass-panel biz-card" key={business.id} onClick={() => onOpenBusiness(business)}>
-              <div className="biz-card-head">
-                <span className="mini-avatar business-logo">
-                  {business.logo ? <img src={business.logo} alt={`${business.name} logo`} /> : initials(business.name)}
-                </span>
-                <div>
-                  <strong>{business.name}</strong>
-                  <small>{business.category} · {business.city}</small>
-                </div>
-              </div>
-              <p className="biz-desc">{business.description}</p>
-              {offersOnly && business.memberOffer && (
-                <div className="biz-member-offer">
-                  <span>Member savings</span>
-                  <p>{formatMemberOffer(business.memberOffer)}</p>
-                </div>
-              )}
-              <div className="biz-card-foot">
-                <span>{primaryContact ? primaryContact.name : "Member"}</span>
-                <strong>{spanish ? "Ver perfil →" : "View profile →"}</strong>
-              </div>
-            </button>
-          );
-        })}
-        {visibleBusinesses.length === 0 && <div className="empty-state">{spanish ? "No hay negocios que coincidan con estos filtros." : "No member businesses match these filters yet."}</div>}
-      </div>
-    </section>
-  );
-}
-
-function formatMemberOffer(offer: string) {
-  return offer
-    .replace(/<br\s*\/?\s*>/gi, " — ")
-    .replace(/Monetary Value of Discount or Offer\*?:\s*/i, "")
-    .replace(/^Member Offer:\s*/i, "")
-    .trim();
-}
-
-function BusinessModal({
-  business,
-  members,
-  onClose,
-  onGiveReferral,
-  spanish = false
-}: {
-  business: Business;
-  members: Member[];
-  onClose: () => void;
-  onGiveReferral?: () => void;
-  spanish?: boolean;
-}) {
-  const dialogRef = useDialogFocus(onClose);
-  return (
-    <div className="modal-backdrop open" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section ref={dialogRef} tabIndex={-1} className="glass-panel profile-modal" role="dialog" aria-modal="true" aria-labelledby="business-name">
-        <button className="modal-close" onClick={onClose} aria-label={spanish ? "Cerrar perfil del negocio" : "Close business profile"}>
-          {spanish ? "Cerrar" : "Close"}
-        </button>
-        <div className="modal-head">
-          <div className="avatar large business-logo">
-            {business.logo ? <img src={business.logo} alt={`${business.name} logo`} /> : initials(business.name)}
-          </div>
-          <div>
-            <p className="section-label">{spanish ? "Negocio miembro" : "Member business"}</p>
-            <h3 id="business-name">{business.name}</h3>
-            <p>{business.category} · {business.city}</p>
-          </div>
-        </div>
-
-        <p className="post-copy">{business.description}</p>
-
-        <div className="biz-detail-grid">
-          <div>
-            <span className="section-label">{spanish ? "Servicios ofrecidos" : "Services offered"}</span>
-            <div className="biz-services">
-              {splitList(business.servicesOffered).map((service) => (
-                <span className="service-chip" key={service}>
-                  {service}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="section-label">{spanish ? "Conexiones buscadas" : "Referrals wanted"}</span>
-            <p>{business.referralsWanted || (spanish ? "Abierto a nuevas conexiones." : "Open to all introductions.")}</p>
-          </div>
-          <div>
-            <span className="section-label">{spanish ? "Contacto" : "Contact"}</span>
-            <p>
-              {business.website && (
-                <>
-                  <a href={business.website} target="_blank" rel="noreferrer">{spanish ? "Visitar sitio web" : "Visit website"}</a>
-                  <br />
-                </>
-              )}
-              {business.address}
-              {business.address && business.city ? ", " : ""}
-              {business.city}
-            </p>
-          </div>
-          {business.memberOffer && (
-            <div>
-              <span className="section-label">{spanish ? "Oferta para miembros" : "Member offer"}</span>
-              <p>{business.memberOffer}</p>
-            </div>
-          )}
-        </div>
-
-        <div className="member-list">
-          <span className="section-label">{spanish ? `Miembros (${members.length})` : `Team (${members.length})`}</span>
-          {members.map((member) => (
-            <div className="member-row" key={member.id}>
-              <div className="mini-avatar blue member-photo">
-                {member.photo ? <img src={member.photo} alt="" /> : initials(member.name)}
-              </div>
-              <div className="member-row-main">
-                <strong>
-                  {member.name}
-                  {member.isOwner && <span className="owner-badge">Owner</span>}
-                </strong>
-                <small>{member.title}</small>
-                {member.bio && <p>{member.bio}</p>}
-              </div>
-              <div className="member-row-contact">
-                {member.email ? (
-                  <a href={`mailto:${member.email}`}>{member.email}</a>
-                ) : (
-                  <span>{spanish ? "Correo no disponible" : "Email unavailable"}</span>
-                )}
-                <span>{member.phone}</span>
-              </div>
-            </div>
-          ))}
-          {members.length === 0 && <p>{spanish ? "No hay miembros disponibles." : "No members listed yet."}</p>}
-        </div>
-        {onGiveReferral && (
-          <div className="modal-actions">
-            <button className="primary-button" onClick={onGiveReferral}>Give a referral</button>
-          </div>
-        )}
-      </section>
-    </div>
   );
 }
 
