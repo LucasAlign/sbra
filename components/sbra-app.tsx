@@ -8,7 +8,8 @@ import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
 import { LiveFeed } from "./live/live-feed";
-import { BusinessProfile, MemberDirectory, type DirectoryVariant } from "./directory/member-directory";
+import { BusinessProfile, MemberDirectory, type DirectoryVariant, type ProfileTab } from "./directory/member-directory";
+import { InstantSavings } from "./savings/instant-savings";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -240,7 +241,7 @@ const wheelIcons = new Map<ViewKey, ReactNode>(launchCategories.map((category) =
 const navItems: NavItem[] = [
   { key: "community", label: "SBRA Live", short: "Live", count: "12", icon: "community" },
   { key: "directory", label: "Directory", count: "Members", icon: "directory" },
-  { key: "opportunities", label: "Instant Savings", short: "Savings", count: "Requests & offers", icon: "community" },
+  { key: "opportunities", label: "Instant Savings", short: "Savings", count: "Perks & member offers", icon: "community" },
   { key: "referrals", label: "Connections", count: "Referrals", icon: "referrals" },
   { key: "events", label: "Events", count: "Mingles", icon: "events" },
   { key: "learn", label: "Library", count: String(sbraPodcastEpisodes.length + sbraArticles.length), icon: "learn" },
@@ -594,6 +595,7 @@ export function SBRAApp() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null);
+  const [profileTab, setProfileTab] = useState<ProfileTab>("about");
   const [activeMember, setActiveMember] = useState<Member | null>(null);
   const [draftMember, setDraftMember] = useState<Member | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -1093,7 +1095,8 @@ export function SBRAApp() {
     changeView(alert.view);
   }
 
-  function openBusiness(business: Business) {
+  function openBusiness(business: Business, tab: ProfileTab = "about") {
+    setProfileTab(tab);
     setActiveBusiness(business);
   }
 
@@ -1976,7 +1979,15 @@ export function SBRAApp() {
 
         {!brand.directoryOnly && !nationalDemo && activeView !== "explore" && <MemberAdBanner ads={mockAds} spanish={brand.spanish} />}
         {activeView === "explore" && <NetworkExplorer demo memberIds={communityOrganizations.map(item => item.id)} onOpen={selectOrganization} />}
-        {activeView === "opportunities" && !brand.directoryOnly && <section className="glass-panel opportunity-board"><p className="eyebrow">{activeOrganization.shortName} · Member offers</p><h3>Opportunities in your community</h3><p>Find an offer from a member business or ask your community for help.</p><button className="primary-button" onClick={() => { setPostCategory("Question"); setComposerOpen(true); selectNav("community"); }}>Ask the community</button><div className="opportunity-grid">{businesses.filter(business => business.memberOffer).map(business => <article key={business.id}><small>{activeOrganization.shortName} · Member offer</small><h3>{business.name}</h3><p>{business.memberOffer}</p><button className="secondary-button" onClick={() => openBusiness(business)}>View business</button></article>)}</div>{!businesses.some(business => business.memberOffer) && <p>No member offers yet.</p>}</section>}
+        {activeView === "opportunities" && !brand.directoryOnly && (
+          <InstantSavings
+            businesses={businesses}
+            myBusinessId={currentMember?.businessId}
+            onOpenOffer={(business) => openBusiness(business, "offer")}
+            onAsk={() => { setPostCategory("Question"); setComposerOpen(true); selectNav("community"); }}
+            spanish={brand.spanish}
+          />
+        )}
 
         {!brand.directoryOnly && activeView === "community" && (
           <LiveFeed
@@ -2164,6 +2175,8 @@ export function SBRAApp() {
 
       {activeBusiness && (
         <BusinessProfile
+          key={`${activeBusiness.id}-${profileTab}`}
+          initialTab={profileTab}
           business={activeBusiness}
           members={membersByBusiness.get(activeBusiness.id) ?? []}
           posts={posts.filter((post) => !post.hidden && post.businessName === activeBusiness.name)}

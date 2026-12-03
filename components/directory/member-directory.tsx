@@ -292,7 +292,7 @@ export function MemberDirectory({
 
 /* --------------------------------------------------------------- profile */
 
-type ProfileTab = "about" | "team" | "posts" | "offer";
+export type ProfileTab = "about" | "team" | "posts" | "offer";
 
 export function BusinessProfile({
   business,
@@ -300,6 +300,7 @@ export function BusinessProfile({
   posts,
   onClose,
   onGiveReferral,
+  initialTab = "about",
   spanish = false
 }: {
   business: Business;
@@ -307,9 +308,10 @@ export function BusinessProfile({
   posts: CommunityPost[];
   onClose: () => void;
   onGiveReferral?: () => void;
+  initialTab?: ProfileTab;
   spanish?: boolean;
 }) {
-  const [tab, setTab] = useState<ProfileTab>("about");
+  const [tab, setTab] = useState<ProfileTab>(business.memberOffer || initialTab !== "offer" ? initialTab : "about");
   const [saved, toggleSaved] = useSaved();
   const t = (en: string, es: string) => (spanish ? es : en);
   const contact = members.find((m) => m.isOwner) ?? members[0];
