@@ -341,7 +341,7 @@ const toolCategories: ToolCategory[] = [
         name: "Networking CRM",
         tagline: "Know who needs attention and keep every opportunity moving",
         description:
-          "A simple business CRM with a daily worklist, contacts, follow-up tasks, opportunities, activity history, referral import, and CSV export.",
+          "Your customers in one clean list: where each one stands, when you last talked, and what comes next.",
         icon: "🤝",
         status: "soon"
       }

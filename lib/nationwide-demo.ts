@@ -1,4 +1,4 @@
-import type { CrmStore, CrmContactStage } from "./crm";
+import { normalizeCrmWorkspace, type CrmStore, type CrmContactStage } from "./crm";
 import type { Business, Member, CommunityPost, CommunityEvent, Referral, Rsvp, Comment, Reaction, SupportRequest } from "./types";
 
 // Fictional fixtures: deliberately separate from the production seed catalog.
@@ -92,9 +92,9 @@ export function demoCrmStore(): CrmStore {
   const date = (offset: number) => new Date(now + offset * day).toISOString().slice(0, 10);
   const contacts = nationwideCommunities.slice(0, 6).map((c, i) => ({ id: `demo-contact-${i}`, name: names[i], company: `${c.shortName} Creative Studio`, title: "Founder", email: `contact${i}@example.com`, phone: "", metAt: "Coast-to-Coast Owner Exchange (demo)", tags: [c.city, "Demo", "Partnership"], stage: ["new", "connected", "nurturing", "active", "dormant", "connected"][i], priority: i < 2, followUp: date(i - 1), note: `Discuss a joint workshop with ${c.name}. Fictional contact.`, activities: [{ id: `demo-activity-${i}`, type: "meeting", date: date(-3), text: "Met at the sample national exchange; agreed to share a workshop outline." }], createdAt: now - 3 * day }));
   const businessId = showcaseMember.businessId;
-  return { version: 2, workspaces: { [businessId]: { businessId,
+  return { version: 2, workspaces: { [businessId]: normalizeCrmWorkspace({ businessId,
     contacts: contacts.map(c => ({ ...c, stage: c.stage as CrmContactStage, activities: c.activities.map(a => ({ ...a, type: "meeting" as const })) })),
     tasks: contacts.map((c, i) => ({ id: `demo-task-${i}`, title: i % 2 ? `Send workshop outline to ${c.name}` : `Follow up with ${c.name}`, contactId: c.id, dueDate: date(i - 1), createdAt: now - day })),
     opportunities: contacts.slice(0, 4).map((c, i) => ({ id: `demo-opportunity-${i}`, contactId: c.id, title: ["Boston partner workshop", "Atlanta brand refresh", "Miami owner roundtable", "Chicago launch campaign"][i], stage: (["new", "contacted", "proposal", "won"] as const)[i], value: [1500, 3200, 2400, 1800][i], expectedClose: date(14 + i), source: "manual", note: "Fictional opportunity for the nationwide showcase.", stageHistory: [], createdAt: now - 3 * day, updatedAt: now }))
-  } } };
+  }, businessId) } };
 }
