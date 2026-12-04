@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement
 import { hasLeadContact, invoiceReadinessError } from "@/lib/member-validation";
 import { validateEventCapacity } from "@/lib/admin-console";
 import { directoryCategory, repairDirectoryBusiness } from "@/lib/directory-quality";
+import { searchDirectory } from "@/lib/directory-search";
 import { LoginIntroduction } from "./login-introduction";
 import { SbraMark } from "./launch/sbra-mark";
 import { GARY_ACTION_EVENT, type GaryActionDetail } from "./gary/actions";
@@ -876,39 +877,25 @@ export function SBRAApp() {
     [businesses]
   );
 
-  const filteredBusinesses = useMemo(() => {
-    return businesses.filter((business) => {
-      const haystack = [
-        business.name,
-        business.category,
-        business.description,
-        business.servicesOffered,
-        business.referralsWanted,
-        business.city
-      ]
-        .join(" ");
-      const matchesQuery = matchesSearch(haystack, search);
-      const matchesCategory = categoryFilter === "all" || directoryCategory(business.category) === categoryFilter;
-      return matchesQuery && matchesCategory;
-    });
-  }, [businesses, categoryFilter, search]);
+  // Ranked, typo-tolerant search; the category filter narrows the pool first.
+  const directorySearch = useMemo(() => {
+    const pool = categoryFilter === "all" ? businesses : businesses.filter((business) => directoryCategory(business.category) === categoryFilter);
+    return searchDirectory(pool, search, (business) => membersByBusiness.get(business.id) ?? []);
+  }, [businesses, categoryFilter, membersByBusiness, search]);
+  const filteredBusinesses = directorySearch.results;
 
   const globalResults = useMemo<GlobalSearchResult[]>(() => {
     if (!globalSearch.trim()) return [];
 
     const results: GlobalSearchResult[] = [];
-    businesses.forEach((business) => {
-      const haystack = [business.name, business.category, business.servicesOffered, business.referralsWanted, business.city]
-        .join(" ");
-      if (matchesSearch(haystack, globalSearch)) {
-        results.push({
-          id: `business-${business.id}`,
-          label: business.name,
-          detail: `${business.category} · ${business.city}`,
-          view: "directory",
-          businessId: business.id
-        });
-      }
+    searchDirectory(businesses, globalSearch, (business) => membersByBusiness.get(business.id) ?? []).results.slice(0, 8).forEach((business) => {
+      results.push({
+        id: `business-${business.id}`,
+        label: business.name,
+        detail: `${directoryCategory(business.category)} · ${business.category}`,
+        view: "directory",
+        businessId: business.id
+      });
     });
 
     members.forEach((member) => {
@@ -957,7 +944,7 @@ export function SBRAApp() {
     });
 
     return results.slice(0, 8);
-  }, [businessById, businesses, globalSearch, members, posts, requests]);
+  }, [businessById, businesses, globalSearch, members, membersByBusiness, posts, requests]);
 
   const alerts = useMemo(
     () => [
@@ -2064,6 +2051,7 @@ export function SBRAApp() {
             categories={categories}
             categoryFilter={categoryFilter}
             search={search}
+            searchInfo={directorySearch}
             onCategoryFilter={setCategoryFilter}
             onSearch={setSearch}
             onOpenBusiness={openBusiness}

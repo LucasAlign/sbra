@@ -32,3 +32,25 @@ test("known businesses do not inherit unrelated financial-services descriptions"
     assert.doesNotMatch(business.description, /financial (?:strategy|minds)|wealth accumulation/i, name);
   }
 });
+
+test("every SBRA member is filed under one of the directory industries", () => {
+  const { DIRECTORY_INDUSTRIES } = require("./directory-quality") as typeof import("./directory-quality");
+  const uncategorized = sbraBusinessSeed.filter((business) => !DIRECTORY_INDUSTRIES.includes(directoryCategory(business.category)));
+  assert.deepEqual(uncategorized.map((business) => `${business.name} (${business.category})`), []);
+});
+
+test("directory search understands plurals, typos, people and plain requests", () => {
+  const { searchDirectory } = require("./directory-search") as typeof import("./directory-search");
+  const { sbraMemberSeed } = require("./sbra-directory.generated") as typeof import("./sbra-directory.generated");
+  const membersOf = (business: { id: string }) => sbraMemberSeed.filter((member) => member.businessId === business.id);
+  const top = (query: string) => searchDirectory(sbraBusinessSeed, query, membersOf).results.map((business) => business.name);
+  assert.ok(top("signs").includes("Rivco"), "signs finds Rivco");
+  assert.ok(top("sign").includes("Rivco"));
+  assert.equal(top("plumer")[0], "Service 360 Group", "typo still finds the plumber");
+  assert.equal(top("I need someone to fix my roof")[0], "Red Patch Roofing & Contracting, LLC");
+  assert.equal(top("lawyer")[0], "Miller Law Group");
+  assert.ok(top("accountant").includes("A Mazzo Accounting"));
+  assert.ok(top("bryant").includes("Rivco"), "people are found by name");
+  assert.ok(top("IT support").includes("Binary IT Solutions"), "IT support finds IT companies");
+  assert.deepEqual(top("xyzzy"), []);
+});

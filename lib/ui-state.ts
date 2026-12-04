@@ -29,7 +29,13 @@ export function matchesSearch(haystack: string, rawQuery: string): boolean {
   if (tokens.length === 0) return true;
   const normalizedHaystack = haystack.toLocaleLowerCase();
   const words = normalizedHaystack.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const serviceStem = (word: string) => word.replace(/(?:ing|ers?)$/, "");
+  // "signs" finds "Sign", "plumbers" finds "Plumbing", "roofer" finds "Roofing".
+  const serviceStem = (word: string) =>
+    word
+      .replace(/ies$/, "y")
+      .replace(/(ss|x|ch|sh)es$/, "$1")
+      .replace(/([^s])s$/, "$1")
+      .replace(/(?:ing|ers?)$/, "");
   return tokens.every((token) =>
     normalizedHaystack.includes(token) || words.some((word) => serviceStem(word) === serviceStem(token))
   );

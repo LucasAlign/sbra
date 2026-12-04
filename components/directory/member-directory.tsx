@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Business, CommunityPost, Member } from "@/lib/types";
 import { initials } from "@/lib/seed-data";
 import { directoryCategory } from "@/lib/directory-quality";
+import type { DirectorySearch } from "@/lib/directory-search";
 import styles from "./member-directory.module.css";
 
 /* ----------------------------------------------------------- shared bits */
@@ -117,6 +118,7 @@ export function MemberDirectory({
   categories,
   categoryFilter,
   search,
+  searchInfo,
   onCategoryFilter,
   onSearch,
   onOpenBusiness,
@@ -130,6 +132,7 @@ export function MemberDirectory({
   categories: string[];
   categoryFilter: string;
   search: string;
+  searchInfo?: DirectorySearch;
   onCategoryFilter: (value: string) => void;
   onSearch: (value: string) => void;
   onOpenBusiness: (business: Business) => void;
@@ -139,11 +142,19 @@ export function MemberDirectory({
   allowOffers?: boolean;
 }) {
   const [offersOnly, setOffersOnly] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const [sort, setSort] = useState<{ key: SortKey | "best"; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const searching = search.trim().length > 0;
+  // While searching, show best matches first until the person picks a column to sort by.
+  const [lastSearch, setLastSearch] = useState(search);
+  if (searching !== (lastSearch.trim().length > 0)) {
+    setLastSearch(search);
+    setSort(searching ? { key: "best", dir: 1 } : { key: "name", dir: 1 });
+  }
   const t = (en: string, es: string) => (spanish ? es : en);
 
   const visible = useMemo(() => {
     const list = offersOnly ? businesses.filter((b) => b.memberOffer) : [...businesses];
+    if (sort.key === "best") return list;
     const value = (b: Business) => (sort.key === "name" ? b.name : `${directoryCategory(b.category)} ${b.name}`);
     return list.sort((a, b) => value(a).localeCompare(value(b)) * sort.dir);
   }, [businesses, offersOnly, sort]);
@@ -152,6 +163,9 @@ export function MemberDirectory({
     const team = membersByBusiness.get(b.id) ?? [];
     return team.find((m) => m.isOwner) ?? team[0];
   };
+
+  const quote = (words: string[]) => words.map((w) => `“${w}”`).join(", ");
+  const suggestions = spanish ? [] : ["Signs", "Plumber", "Accountant", "Insurance", "Web design", "Roofing", "Lawyer", "Catering", "IT support", "Realtor"];
 
   const sortHeader = (key: SortKey, label: string) => {
     const active = sort.key === key;
@@ -189,7 +203,17 @@ export function MemberDirectory({
         )}
       </div>
       <p className={styles.result} role="status">
-        {visible.length} {offersOnly ? t("members with offers", "con ofertas") : t("members", "miembros")}
+        {visible.length} {offersOnly ? t(visible.length === 1 ? "member with an offer" : "members with offers", "con ofertas") : t(visible.length === 1 ? "member" : "members", visible.length === 1 ? "miembro" : "miembros")}
+        {searching && visible.length > 0 && sort.key === "best" && <span> · {t("best matches first", "mejores coincidencias primero")}</span>}
+        {searchInfo && searching && visible.length > 0 && searchInfo.corrected.length > 0 && (
+          <span className={styles.hint}> · {t(`Close matches for ${quote(searchInfo.corrected)}`, `Coincidencias cercanas para ${quote(searchInfo.corrected)}`)}</span>
+        )}
+        {searchInfo && searching && visible.length > 0 && searchInfo.ignored.length > 0 && (
+          <span className={styles.hint}> · {t(`No member mentions ${quote(searchInfo.ignored)}, so it was left out`, `Ningún miembro menciona ${quote(searchInfo.ignored)}`)}</span>
+        )}
+        {searchInfo && searching && visible.length > 0 && !searchInfo.exact && searchInfo.ignored.length === 0 && (
+          <span className={styles.hint}> · {t("No member matches every word, so these are the closest", "Coincidencias más cercanas")}</span>
+        )}
       </p>
 
       {visible.length > 0 ? (
@@ -227,7 +251,10 @@ export function MemberDirectory({
                         )}
                       </span>
                     </td>
-                    <td className={`${styles.dim} ${styles.catCell}`}>{category}</td>
+                    <td className={`${styles.dim} ${styles.catCell}`}>
+                      {category}
+                      {category !== b.category && <small className={styles.specialty}>{b.category}</small>}
+                    </td>
                     <td className={`${styles.dim} ${styles.contactCell}`}>{contact?.name ?? "—"}</td>
                     <td className={styles.rowEnd}>
                       {canRefer(b) && (
@@ -244,7 +271,20 @@ export function MemberDirectory({
         </div>
       ) : (
         <div className={styles.empty}>
-          <strong>{t("No members match", "Ningún miembro coincide")}</strong>
+          <strong>
+            {searching
+              ? t(`No members match “${search.trim()}”${categoryFilter !== "all" ? ` in ${categoryFilter}` : ""}`, `Ningún miembro coincide con “${search.trim()}”`)
+              : t("No members match", "Ningún miembro coincide")}
+          </strong>
+          {categoryFilter !== "all" && searching && (
+            <button type="button" onClick={() => onCategoryFilter("all")}>{t("Search all categories", "Buscar en todas las categorías")}</button>
+          )}
+          {suggestions.length > 0 && (
+            <div className={styles.suggest}>
+              <span>{t("Try", "Prueba")}</span>
+              {suggestions.map((q) => <button key={q} type="button" onClick={() => { onSearch(q); onCategoryFilter("all"); setOffersOnly(false); }}>{q}</button>)}
+            </div>
+          )}
           <button type="button" onClick={() => { onSearch(""); onCategoryFilter("all"); setOffersOnly(false); }}>{t("Clear filters", "Borrar filtros")}</button>
         </div>
       )}
