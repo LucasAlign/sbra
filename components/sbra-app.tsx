@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
-import { hasLeadContact, invoiceReadinessError } from "@/lib/member-validation";
+import { hasLeadContact } from "@/lib/member-validation";
 import { validateEventCapacity } from "@/lib/admin-console";
 import { directoryCategory, repairDirectoryBusiness } from "@/lib/directory-quality";
 import { searchDirectory } from "@/lib/directory-search";
@@ -45,6 +45,9 @@ import {
 } from "@/lib/data";
 import { AdminView, type AdminTab } from "@/components/admin-view";
 import { BusinessCrmTool } from "@/components/networking-crm-tool";
+import { InvoiceTool } from "@/components/tools/invoice-tool";
+import { MarketingTool } from "@/components/tools/marketing-tool";
+import { PricingTool } from "@/components/tools/pricing-tool";
 import type { Session } from "next-auth";
 import { signIn as authSignIn, signOut as authSignOut, useSession } from "next-auth/react";
 import * as backendActions from "@/app/actions";
@@ -2537,7 +2540,7 @@ function ToolsView({
     if (openTool.id === "referral-roi") {
       body = <ReferralRoiTool referrals={referrals} currentMemberId={currentMemberId} memberById={memberById} />;
     } else if (openTool.id === "pricing-margin") {
-      body = <PricingMarginTool />;
+      body = <PricingTool />;
     } else if (openTool.id === "loan-cashflow") {
       body = <LoanCashFlowTool />;
     } else if (openTool.id === "health-scorecard") {
@@ -2545,11 +2548,11 @@ function ToolsView({
     } else if (openTool.id === "goal-kpi") {
       body = <GoalKpiTool />;
     } else if (openTool.id === "invoice-quote") {
-      body = <InvoiceQuoteTool currentMember={currentMember} currentBusiness={currentBusiness} />;
+      body = <InvoiceTool currentMember={currentMember} currentBusiness={currentBusiness} />;
     } else if (openTool.id === "breakeven-onepager") {
       body = <BreakEvenTool currentBusiness={currentBusiness} />;
     } else if (openTool.id === "marketing-content") {
-      body = <MarketingContentTool currentBusiness={currentBusiness} onRequestAi={onGetHelp} />;
+      body = <MarketingTool currentBusiness={currentBusiness} currentMember={currentMember} onRequestAi={onGetHelp} />;
     } else if (openTool.id === "networking-crm") {
       body = <BusinessCrmTool key={currentBusiness?.id ?? currentMember?.businessId} businessId={currentBusiness?.id ?? currentMember?.businessId ?? "member-business"} members={members} businessById={businessById} referrals={referrals} currentMemberId={currentMemberId} />;
     } else if (openTool.id === "tax-calendar") {
@@ -2782,84 +2785,6 @@ function ReferralRoiTool({
         </div>
         <p className="tool-hint">The recipient only chooses Won or Not Won. Points are not based on deal size.</p>
       </article>
-    </div>
-  );
-}
-
-type PricedProduct = { id: string; name: string; cost: string; margin: string; price: number; profit: number; markup: number };
-
-function PricingMarginTool() {
-  const STORE_KEY = TOOL_KEYS.pricing;
-  const [cost, setCost] = useState("40");
-  const [margin, setMargin] = useState("45");
-  const [fixed, setFixed] = useState("");
-  const [productName, setProductName] = useState("");
-  const [products, setProducts] = useState<PricedProduct[]>(() => loadTool<PricedProduct[]>(STORE_KEY, []));
-
-  const costNum = toNum(cost);
-  const marginNum = Math.min(toNum(margin), 99.9); // margin of 100% would divide by zero
-  const price = marginNum > 0 ? costNum / (1 - marginNum / 100) : costNum;
-  const profitPerUnit = price - costNum;
-  const markup = costNum > 0 ? (profitPerUnit / costNum) * 100 : 0;
-  const fixedNum = toNum(fixed);
-  const breakEvenUnits = profitPerUnit > 0 ? Math.ceil(fixedNum / profitPerUnit) : 0;
-
-  function persist(next: PricedProduct[]) {
-    setProducts(next);
-    saveTool(STORE_KEY, next);
-  }
-  function saveProduct() {
-    persist([...products, { id: `p-${Date.now()}`, name: productName.trim() || `Product ${products.length + 1}`, cost, margin, price, profit: profitPerUnit, markup }]);
-    setProductName("");
-  }
-
-  return (
-    <div className="tool-body">
-      <article className="glass-panel tool-panel">
-        <p className="section-label">Your numbers</p>
-        <div className="tool-form">
-          <ToolField label="Unit cost" value={cost} onChange={setCost} prefix="$" />
-          <ToolField label="Target margin" value={margin} onChange={setMargin} suffix="%" />
-          <ToolField label="Fixed costs / month (optional)" value={fixed} onChange={setFixed} prefix="$" placeholder="e.g. 3000" />
-        </div>
-        <div className="tool-results">
-          <div className="result-tile accent"><span>Sell at</span><strong>{usd(price)}</strong></div>
-          <div className="result-tile"><span>Profit / unit</span><strong>{usd(profitPerUnit)}</strong></div>
-          <div className="result-tile"><span>Markup</span><strong>{markup > 0 ? `${Math.round(markup)}%` : "—"}</strong></div>
-          {fixedNum > 0 && (
-            <div className="result-tile"><span>Break-even units / mo</span><strong>{profitPerUnit > 0 ? breakEvenUnits.toLocaleString() : "—"}</strong></div>
-          )}
-        </div>
-        <div className="crm-add-actions">
-          <label className="tool-field" style={{ flex: "1 1 200px" }}><span>Save as product…</span><span className="tool-input-wrap"><input value={productName} placeholder="e.g. Standard package" onChange={(e) => setProductName(e.target.value)} /></span></label>
-          <button className="secondary-button" onClick={saveProduct}>Save product</button>
-        </div>
-        <p className="tool-hint">Price = cost ÷ (1 − margin). Break-even = fixed costs ÷ profit per unit.</p>
-      </article>
-
-      {products.length > 0 && (
-        <article className="glass-panel tool-panel">
-          <p className="section-label">Your product pricing</p>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead><tr><th>Product</th><th>Cost</th><th>Margin</th><th>Price</th><th>Profit</th><th>Markup</th><th></th></tr></thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{usd(toNum(p.cost))}</td>
-                    <td>{toNum(p.margin)}%</td>
-                    <td><strong>{usd(p.price)}</strong></td>
-                    <td>{usd(p.profit)}</td>
-                    <td>{Math.round(p.markup)}%</td>
-                    <td className="table-actions"><button className="link-button danger" onClick={() => persist(products.filter((x) => x.id !== p.id))}>✕</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
-      )}
     </div>
   );
 }
@@ -3340,268 +3265,6 @@ function GoalKpiTool() {
   );
 }
 
-// ---- Invoice & Quote Generator (full: saved docs, statuses, dashboard) ----
-type InvoiceItem = { id: string; desc: string; qty: string; rate: string };
-type InvoiceProfile = { fromName: string; fromContact: string };
-type InvoiceStatus = "draft" | "sent" | "paid";
-const invoiceStatuses: { key: InvoiceStatus; label: string }[] = [
-  { key: "draft", label: "Draft" },
-  { key: "sent", label: "Sent" },
-  { key: "paid", label: "Paid" }
-];
-type SavedInvoice = {
-  id: string;
-  docType: "Invoice" | "Quote";
-  number: string;
-  date: string;
-  dueDate: string;
-  fromName: string;
-  fromContact: string;
-  toName: string;
-  toContact: string;
-  items: InvoiceItem[];
-  taxRate: string;
-  notes: string;
-  status: InvoiceStatus;
-  createdAt: number;
-};
-type InvoiceStore = { profile: InvoiceProfile; nextNumber: number; docs: SavedInvoice[] };
-
-function invoiceTotals(doc: SavedInvoice) {
-  const subtotal = doc.items.reduce((s, it) => s + toNum(it.qty) * toNum(it.rate), 0);
-  const tax = subtotal * (toNum(doc.taxRate) / 100);
-  return { subtotal, tax, total: subtotal + tax };
-}
-
-function InvoiceQuoteTool({ currentMember, currentBusiness }: { currentMember?: Member; currentBusiness?: Business }) {
-  const STORE_KEY = TOOL_KEYS.invoice;
-  const today = new Date().toISOString().slice(0, 10);
-
-  const [store, setStore] = useState<InvoiceStore>(() => {
-    const raw = loadTool<Partial<InvoiceStore> & Partial<InvoiceProfile> & { number?: string }>(STORE_KEY, {});
-    if (Array.isArray(raw.docs) && raw.profile) return raw as InvoiceStore;
-    const defaultContact = [currentBusiness?.address, currentBusiness?.city, currentMember?.email, currentMember?.phone].filter(Boolean).join(" · ");
-    return {
-      profile: { fromName: raw.fromName ?? currentBusiness?.name ?? "", fromContact: raw.fromContact ?? defaultContact },
-      nextNumber: raw.number ? parseInt(raw.number, 10) || 1001 : 1001,
-      docs: []
-    };
-  });
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"all" | InvoiceStatus>("all");
-  const [search, setSearch] = useState("");
-
-  function persist(next: InvoiceStore) {
-    setStore(next);
-    saveTool(STORE_KEY, next);
-  }
-  function newDoc(docType: "Invoice" | "Quote") {
-    const num = docType === "Quote" ? `Q${store.nextNumber}` : String(store.nextNumber);
-    const doc: SavedInvoice = {
-      id: `inv-${Date.now()}`,
-      docType,
-      number: num,
-      date: today,
-      dueDate: "",
-      fromName: store.profile.fromName,
-      fromContact: store.profile.fromContact,
-      toName: "",
-      toContact: "",
-      items: [{ id: "i1", desc: "", qty: "1", rate: "" }],
-      taxRate: "",
-      notes: "",
-      status: "draft",
-      createdAt: Date.now()
-    };
-    persist({ ...store, nextNumber: store.nextNumber + 1, docs: [doc, ...store.docs] });
-    setEditingId(doc.id);
-  }
-  function updateDoc(id: string, patch: Partial<SavedInvoice>, alsoProfile = false) {
-    persist({
-      ...store,
-      profile: alsoProfile
-        ? { fromName: patch.fromName ?? store.profile.fromName, fromContact: patch.fromContact ?? store.profile.fromContact }
-        : store.profile,
-      docs: store.docs.map((d) => {
-        if (d.id !== id) return d;
-        const updated = { ...d, ...patch };
-        return updated.status !== "draft" && invoiceReadinessError(updated) ? { ...updated, status: "draft" as const } : updated;
-      })
-    });
-  }
-  function deleteDoc(id: string) {
-    persist({ ...store, docs: store.docs.filter((d) => d.id !== id) });
-    if (editingId === id) setEditingId(null);
-  }
-
-  const editing = store.docs.find((d) => d.id === editingId) ?? null;
-
-  // ---- Editor view ----
-  if (editing) {
-    const { subtotal, tax, total } = invoiceTotals(editing);
-    const readinessError = invoiceReadinessError(editing);
-    const setItems = (items: InvoiceItem[]) => updateDoc(editing.id, { items });
-    return (
-      <div className="tool-body">
-        <button className="tool-back no-print" onClick={() => setEditingId(null)}>← All documents</button>
-
-        <article className="glass-panel tool-panel no-print">
-          <div className="scorecard-head">
-            <p className="section-label">{editing.docType} {editing.number}</p>
-            <div className="crm-stage-row">
-              {invoiceStatuses.map((s) => (
-                <button key={s.key} className={editing.status === s.key ? `crm-stage-pick active inv-status-${s.key}` : "crm-stage-pick"} disabled={s.key !== "draft" && Boolean(readinessError)} aria-pressed={editing.status === s.key} onClick={() => { if (s.key === "draft" || !invoiceReadinessError(editing)) updateDoc(editing.id, { status: s.key }); }}>{s.key === "draft" ? "Mark as draft" : s.key === "sent" ? "Mark as sent" : "Mark as paid"}</button>
-              ))}
-            </div>
-          </div>
-          <p className="tool-hint">Changes save automatically on this device. Incomplete documents are kept as drafts. Marking a document sent only updates its status; download it and send it to your client separately.</p>
-          {readinessError && <p className="form-feedback" role="status">{readinessError}</p>}
-          <div className="tool-form">
-            <label className="tool-field"><span>From (your business)</span><span className="tool-input-wrap"><input value={editing.fromName} onChange={(e) => updateDoc(editing.id, { fromName: e.target.value }, true)} /></span></label>
-            <label className="tool-field"><span>Your contact</span><span className="tool-input-wrap"><input value={editing.fromContact} onChange={(e) => updateDoc(editing.id, { fromContact: e.target.value }, true)} /></span></label>
-            <label className="tool-field"><span>Bill to</span><span className="tool-input-wrap"><input value={editing.toName} placeholder="Client name" onChange={(e) => updateDoc(editing.id, { toName: e.target.value })} /></span></label>
-            <label className="tool-field"><span>Client contact</span><span className="tool-input-wrap"><input value={editing.toContact} placeholder="Email / address" onChange={(e) => updateDoc(editing.id, { toContact: e.target.value })} /></span></label>
-            <label className="tool-field"><span>{editing.docType} #</span><span className="tool-input-wrap"><input value={editing.number} onChange={(e) => updateDoc(editing.id, { number: e.target.value })} /></span></label>
-            <label className="tool-field"><span>Date</span><span className="tool-input-wrap"><input type="date" value={editing.date} onChange={(e) => updateDoc(editing.id, { date: e.target.value })} /></span></label>
-            <label className="tool-field"><span>Due date</span><span className="tool-input-wrap"><input type="date" value={editing.dueDate} onChange={(e) => updateDoc(editing.id, { dueDate: e.target.value })} /></span></label>
-            <label className="tool-field"><span>Tax rate</span><span className="tool-input-wrap"><input type="number" min="0" step="any" value={editing.taxRate} onChange={(e) => updateDoc(editing.id, { taxRate: e.target.value })} /><span className="tool-affix suffix">%</span></span></label>
-          </div>
-        </article>
-
-        <article className="glass-panel tool-panel no-print">
-          <p className="section-label">Line items</p>
-          <div className="invoice-items">
-            {editing.items.map((it) => (
-              <div className="invoice-item-row" key={it.id}>
-                <label className="ii-desc">Description<input value={it.desc} placeholder="Description" onChange={(e) => setItems(editing.items.map((x) => x.id === it.id ? { ...x, desc: e.target.value } : x))} /></label>
-                <label>Quantity<input className="ii-num" type="number" min="0" step="any" value={it.qty} placeholder="Qty" onChange={(e) => setItems(editing.items.map((x) => x.id === it.id ? { ...x, qty: e.target.value } : x))} /></label>
-                <label>Rate ($)<input className="ii-num" type="number" min="0" step="any" value={it.rate} placeholder="Rate" onChange={(e) => setItems(editing.items.map((x) => x.id === it.id ? { ...x, rate: e.target.value } : x))} /></label>
-                <span className="ii-amt">{usd(toNum(it.qty) * toNum(it.rate))}</span>
-                <button className="ii-remove" onClick={() => setItems(editing.items.length > 1 ? editing.items.filter((x) => x.id !== it.id) : editing.items)} aria-label="Remove line">×</button>
-              </div>
-            ))}
-          </div>
-          <div className="tool-detail-actions">
-            <button className="secondary-button" onClick={() => setItems([...editing.items, { id: `i${Date.now()}`, desc: "", qty: "1", rate: "" }])}>+ Add line</button>
-          </div>
-          <label className="tool-field"><span>Notes / terms</span><span className="tool-input-wrap"><input value={editing.notes} placeholder="Payment due in 30 days…" onChange={(e) => updateDoc(editing.id, { notes: e.target.value })} /></span></label>
-        </article>
-
-        <article className="glass-panel tool-panel tool-print" id="invoice-print">
-          <div className="invoice-doc">
-            <div className="invoice-doc-head">
-              <div>
-                <h3>{editing.docType}</h3>
-                <p>#{editing.number} · {editing.date}{editing.dueDate ? ` · due ${editing.dueDate}` : ""}</p>
-              </div>
-              <div className="invoice-from">
-                <strong>{editing.fromName || "Your business"}</strong>
-                <span>{editing.fromContact}</span>
-              </div>
-            </div>
-            <div className="invoice-billto">
-              <small>BILL TO</small>
-              <strong>{editing.toName || "Client"}</strong>
-              <span>{editing.toContact}</span>
-            </div>
-            <table className="invoice-table">
-              <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
-              <tbody>
-                {editing.items.map((it) => (
-                  <tr key={it.id}>
-                    <td>{it.desc || "—"}</td>
-                    <td>{toNum(it.qty) || 0}</td>
-                    <td>{usd(toNum(it.rate))}</td>
-                    <td>{usd(toNum(it.qty) * toNum(it.rate))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="invoice-totals">
-              <div><span>Subtotal</span><strong>{usd(subtotal)}</strong></div>
-              {toNum(editing.taxRate) > 0 && <div><span>Tax ({toNum(editing.taxRate)}%)</span><strong>{usd(tax)}</strong></div>}
-              <div className="invoice-grand"><span>Total</span><strong>{usd(total)}</strong></div>
-            </div>
-            {editing.notes && <p className="invoice-notes">{editing.notes}</p>}
-          </div>
-        </article>
-
-        <div className="tool-detail-actions no-print">
-          <button className="primary-button" onClick={() => window.print()}>Print / Save PDF</button>
-          <button className="secondary-button crm-danger" onClick={() => deleteDoc(editing.id)}>Delete</button>
-        </div>
-      </div>
-    );
-  }
-
-  // ---- List / dashboard view ----
-  const q = search.trim().toLowerCase();
-  const visible = store.docs
-    .filter((d) => statusFilter === "all" || d.status === statusFilter)
-    .filter((d) => !q || `${d.number} ${d.toName} ${d.notes}`.toLowerCase().includes(q));
-  const outstanding = store.docs.filter((d) => d.docType === "Invoice" && d.status === "sent").reduce((s, d) => s + invoiceTotals(d).total, 0);
-  const paid = store.docs.filter((d) => d.status === "paid").reduce((s, d) => s + invoiceTotals(d).total, 0);
-  const draftCount = store.docs.filter((d) => d.status === "draft").length;
-
-  return (
-    <div className="tool-body">
-      <article className="glass-panel tool-panel">
-        <div className="tool-metric-grid">
-          <div className="tool-metric"><strong>{store.docs.length}</strong><span>Documents</span></div>
-          <div className="tool-metric"><strong>{usd(outstanding)}</strong><span>Outstanding</span></div>
-          <div className="tool-metric"><strong>{usd(paid)}</strong><span>Paid</span></div>
-          <div className="tool-metric"><strong>{draftCount}</strong><span>Drafts</span></div>
-        </div>
-      </article>
-
-      <div className="tools-toolbar">
-        <div className="tools-search">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} placeholder="Search documents…" onChange={(e) => setSearch(e.target.value)} aria-label="Search documents" />
-          {search && <button className="tools-search-clear" onClick={() => setSearch("")} aria-label="Clear">×</button>}
-        </div>
-        <button className="primary-button" onClick={() => newDoc("Invoice")}>+ New invoice</button>
-        <button className="secondary-button" onClick={() => newDoc("Quote")}>+ New quote</button>
-      </div>
-
-      <div className="tools-filters">
-        <button className={statusFilter === "all" ? "tool-chip active" : "tool-chip"} onClick={() => setStatusFilter("all")}>All</button>
-        {invoiceStatuses.map((s) => (
-          <button key={s.key} className={statusFilter === s.key ? "tool-chip active" : "tool-chip"} onClick={() => setStatusFilter(s.key)}>{s.label}</button>
-        ))}
-      </div>
-
-      {visible.length === 0 ? (
-        <article className="glass-panel tool-panel">
-          <p className="tool-hint">{store.docs.length === 0 ? "No documents yet. Create your first invoice or quote — they save on this device, track their status, and are ready to print or PDF." : "No documents match your search or filter."}</p>
-        </article>
-      ) : (
-        visible.map((d) => {
-          const { total } = invoiceTotals(d);
-          const overdue = d.docType === "Invoice" && d.status === "sent" && d.dueDate && d.dueDate < today;
-          return (
-            <button className="glass-panel tool-panel crm-card" key={d.id} onClick={() => setEditingId(d.id)}>
-              <div className="crm-head">
-                <div className="crm-head-main">
-                  <div>
-                    <h4>{d.docType} {d.number}{d.toName && <span className="crm-company"> · {d.toName}</span>}</h4>
-                    <span className="tool-hint">{d.date}{d.dueDate ? ` · due ${d.dueDate}` : ""}</span>
-                  </div>
-                </div>
-                <span className={overdue ? "crm-stage-badge inv-status-overdue" : `crm-stage-badge inv-status-${d.status}`}>{overdue ? "Overdue" : invoiceStatuses.find((s) => s.key === d.status)?.label}</span>
-              </div>
-              <div className="crm-card-foot">
-                <strong className="inv-total">{usd(total)}</strong>
-                <span className="crm-open">Open →</span>
-              </div>
-            </button>
-          );
-        })
-      )}
-    </div>
-  );
-}
-
 // ---- Break-even & Margin One-Pager ----
 function BreakEvenTool({ currentBusiness }: { currentBusiness?: Business }) {
   const [fixed, setFixed] = useState("4000");
@@ -3677,156 +3340,6 @@ function BreakEvenTool({ currentBusiness }: { currentBusiness?: Business }) {
       <div className="tool-detail-actions no-print">
         <button className="primary-button" onClick={() => window.print()}>Print / Save PDF</button>
       </div>
-    </div>
-  );
-}
-
-// ---- Marketing Content Generator (template-only) ----
-// NOTE (feature request): this is a template engine. The AI upgrade path is to
-// swap buildDrafts() for a call to an LLM (e.g. Claude) using the same inputs
-// as the prompt. The in-tool "Request AI drafts" button files that request via
-// support so members can signal demand. See onRequestAi.
-type ContentKind = "social" | "email" | "promo" | "event" | "referral";
-const contentKinds: { key: ContentKind; label: string }[] = [
-  { key: "social", label: "Social post" },
-  { key: "email", label: "Email blurb" },
-  { key: "promo", label: "Promo / offer" },
-  { key: "event", label: "Event invite" },
-  { key: "referral", label: "Referral ask" }
-];
-
-function buildDrafts(kind: ContentKind, biz: string, topic: string, tone: string): string[] {
-  const b = biz.trim() || "our business";
-  const t = topic.trim() || "what we do";
-  const toneTag = tone.trim() ? ` (${tone.trim()} tone)` : "";
-  switch (kind) {
-    case "social":
-      return [
-        `📣 ${t} is what we do best at ${b}. Ready to see the difference? Send us a message today.${toneTag}`,
-        `At ${b}, we help our community get more from ${t}. Here's one tip you can use this week 👇 — and if you want the full version, reach out.`,
-        `Proud to serve our neighbors at ${b}. Whether it's ${t} or a question you've been sitting on, we're here. Comment or DM us.`
-      ];
-    case "email":
-      return [
-        `Subject: A quick note from ${b}\n\nHi there,\n\nWe wanted to share how ${b} can help with ${t}. If now's a good time to talk, just reply to this email and we'll set something up.\n\nTalk soon,\n${b}`,
-        `Subject: Can we help with ${t}?\n\nHello,\n\nMany of our clients come to us for ${t} — and leave with one less thing to worry about. If that sounds useful, we'd love to help.\n\nBest,\n${b}`
-      ];
-    case "promo":
-      return [
-        `🎉 Limited-time offer from ${b}: ask us about ${t} this month and get our best rate of the season. Mention this post when you reach out!`,
-        `New at ${b}: ${t}, done right. Book by the end of the month and we'll take care of the rest. Spots are limited — reach out today.`
-      ];
-    case "event":
-      return [
-        `You're invited! ${b} is hosting a get-together about ${t}. Come for the conversation, stay for the connections. RSVP and bring a fellow business owner.`,
-        `Save the date 🗓️ — ${b} is putting on an event around ${t}. Great for anyone in our community looking to learn and network. Details and RSVP inside.`
-      ];
-    case "referral":
-      return [
-        `Quick ask for my business network: if you know someone who needs ${t}, ${b} would love an introduction. I promise to take great care of them — and I'll return the favor.`,
-        `The best compliment is a referral. If ${b} has helped you with ${t}, sending a friend our way means the world. Thank you for thinking of us!`
-      ];
-    default:
-      return [];
-  }
-}
-
-type SavedDraft = { id: string; kind: ContentKind; text: string; date: string };
-
-function MarketingContentTool({ currentBusiness, onRequestAi }: { currentBusiness?: Business; onRequestAi: () => void }) {
-  const STORE_KEY = TOOL_KEYS.marketing;
-  const [kind, setKind] = useState<ContentKind>("social");
-  const [biz, setBiz] = useState(currentBusiness?.name ?? "");
-  const [topic, setTopic] = useState(currentBusiness?.servicesOffered?.split(",")[0]?.trim() ?? "");
-  const [tone, setTone] = useState("");
-  const [drafts, setDrafts] = useState<string[]>([]);
-  const [copied, setCopied] = useState<number | null>(null);
-  const [saved, setSaved] = useState<SavedDraft[]>(() => loadTool<SavedDraft[]>(STORE_KEY, []));
-
-  function generate() {
-    setDrafts(buildDrafts(kind, biz, topic, tone));
-    setCopied(null);
-  }
-  async function copy(text: string, index: number) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(index);
-      window.setTimeout(() => setCopied((c) => (c === index ? null : c)), 1500);
-    } catch {
-      // clipboard blocked — the member can still select and copy manually
-    }
-  }
-  function persistSaved(next: SavedDraft[]) {
-    setSaved(next);
-    saveTool(STORE_KEY, next);
-  }
-  function saveDraft(text: string) {
-    if (saved.some((s) => s.text === text)) return;
-    persistSaved([{ id: `d-${Date.now()}`, kind, text, date: new Date().toISOString().slice(0, 10) }, ...saved]);
-  }
-
-  return (
-    <div className="tool-body">
-      <article className="glass-panel tool-panel ai-request no-print">
-        <div>
-          <p className="section-label">Planned: AI-written drafts</p>
-          <p className="tool-hint">These drafts come from proven templates today. Want AI to write them in your own voice from a sentence or two? Let us know and we'll prioritize it.</p>
-        </div>
-        <button className="secondary-button" onClick={onRequestAi}>Request AI drafts</button>
-      </article>
-
-      <article className="glass-panel tool-panel">
-        <p className="section-label">What do you need?</p>
-        <div className="tools-filters">
-          {contentKinds.map((c) => (
-            <button key={c.key} className={kind === c.key ? "tool-chip active" : "tool-chip"} onClick={() => setKind(c.key)}>{c.label}</button>
-          ))}
-        </div>
-        <div className="tool-form">
-          <label className="tool-field"><span>Your business</span><span className="tool-input-wrap"><input value={biz} onChange={(e) => setBiz(e.target.value)} /></span></label>
-          <label className="tool-field"><span>Topic / offer</span><span className="tool-input-wrap"><input value={topic} placeholder="e.g. tax planning, spring tune-ups" onChange={(e) => setTopic(e.target.value)} /></span></label>
-          <label className="tool-field"><span>Tone (optional)</span><span className="tool-input-wrap"><input value={tone} placeholder="friendly, professional, bold…" onChange={(e) => setTone(e.target.value)} /></span></label>
-        </div>
-        <div className="tool-detail-actions">
-          <button className="primary-button" onClick={generate}>Generate drafts</button>
-        </div>
-      </article>
-
-      {drafts.map((draft, i) => (
-        <article className="glass-panel tool-panel draft-card" key={i}>
-          <p className="draft-text">{draft}</p>
-          <div className="tool-detail-actions">
-            <button className="secondary-button" onClick={() => copy(draft, i)}>{copied === i ? "Copied ✓" : "Copy"}</button>
-            <button className="secondary-button" onClick={() => saveDraft(draft)} disabled={saved.some((s) => s.text === draft)}>{saved.some((s) => s.text === draft) ? "Saved ✓" : "Save"}</button>
-          </div>
-        </article>
-      ))}
-      {drafts.length === 0 && (
-        <article className="glass-panel tool-panel">
-          <p className="tool-hint">Pick a content type, fill in a topic, and hit Generate to get a few ready-to-edit drafts.</p>
-        </article>
-      )}
-
-      {saved.length > 0 && (
-        <article className="glass-panel tool-panel">
-          <p className="section-label">Saved drafts ({saved.length})</p>
-          <div className="saved-drafts">
-            {saved.map((s) => (
-              <div className="saved-draft" key={s.id}>
-                <div className="saved-draft-meta">
-                  <span className="crm-tag">{contentKinds.find((c) => c.key === s.kind)?.label ?? s.kind}</span>
-                  <span className="tool-hint">{s.date}</span>
-                </div>
-                <p className="draft-text">{s.text}</p>
-                <div className="tool-detail-actions">
-                  <button className="secondary-button" onClick={() => copy(s.text, -1)}>Copy</button>
-                  <button className="secondary-button crm-danger" onClick={() => persistSaved(saved.filter((x) => x.id !== s.id))}>Remove</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-      )}
     </div>
   );
 }
