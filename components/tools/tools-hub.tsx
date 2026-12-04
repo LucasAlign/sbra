@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { searchTools } from "@/lib/tool-search";
 import styles from "./tools-hub.module.css";
 
 export type HubTool = { id: string; name: string; tagline: string; description: string };
@@ -54,6 +55,8 @@ export function toolIcon(id: string) {
   return TOOL_ICONS[id] ?? fallbackIcon;
 }
 
+const SUGGESTIONS = ["Invoice", "Pricing", "Taxes", "Grants", "Social post", "Follow-ups", "Contract", "Goals"];
+
 export function ToolsHub({
   categories,
   accents,
@@ -76,24 +79,37 @@ export function ToolsHub({
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => setRecent(readRecentTools()), []);
 
-  const all = categories.flatMap((c) => c.tools.map((t) => ({ tool: t, cat: c })));
-  const q = query.trim().toLowerCase();
-  const shown = categories
+  const all = categories.flatMap((c) => c.tools.map((t) => ({ ...t, cat: c })));
+  const searching = query.trim().length > 0;
+  const pool = all.filter((t) => cat === "all" || t.cat.key === cat);
+  const matches = searchTools(pool, query);
+  const groups = categories
     .filter((c) => cat === "all" || c.key === cat)
-    .map((c) => ({ ...c, tools: c.tools.filter((t) => !q || `${t.name} ${t.tagline} ${t.description}`.toLowerCase().includes(q)) }))
-    .filter((c) => c.tools.length);
-  const recentTools = recent.map((id) => all.find((x) => x.tool.id === id)).filter((x): x is (typeof all)[number] => Boolean(x));
+    .map((c) => ({ ...c, tools: pool.filter((t) => t.cat.key === c.key) }));
+  const recentTools = recent.map((id) => all.find((t) => t.id === id)).filter((t): t is (typeof all)[number] => Boolean(t));
   const accentVars = (key: string) => {
     const a = accents[key];
     return a ? { ["--accent" as string]: a.accent, ["--tint" as string]: a.tint } : undefined;
   };
+  const row = (t: (typeof all)[number], showCat = false) => (
+    <li key={t.id} style={accentVars(t.cat.key)}>
+      <button type="button" className={styles.row} onClick={() => onOpen(t.id)}>
+        <span className={styles.icon}>{toolIcon(t.id)}</span>
+        <span className={styles.text}>
+          <b>{t.name}{!built.has(t.id) && <em>Soon</em>}</b>
+          <small>{showCat ? `${t.cat.title} · ${t.tagline}` : t.tagline}</small>
+        </span>
+        <span className={styles.chev} aria-hidden>{Icon.chevron}</span>
+      </button>
+    </li>
+  );
 
   return (
     <div className={styles.hub}>
       <div className={styles.bar}>
         <label className={styles.search}>
           {Icon.search}
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${all.length} tools…`} aria-label="Search tools" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What do you need? e.g. invoice, taxes" aria-label="Search tools" />
           {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>{Icon.close}</button>}
         </label>
         <div className={styles.data}>
@@ -103,59 +119,54 @@ export function ToolsHub({
       </div>
 
       <div className={styles.chips} role="tablist" aria-label="Tool categories">
-        <button type="button" role="tab" aria-selected={cat === "all"} onClick={() => setCat("all")}>All</button>
+        <button type="button" role="tab" aria-selected={cat === "all"} onClick={() => setCat("all")}>All <span>{all.length}</span></button>
         {categories.map((c) => (
           <button key={c.key} type="button" role="tab" aria-selected={cat === c.key} onClick={() => setCat(c.key)} style={accentVars(c.key)}>
             <i className={styles.dot} />
-            {c.title}
+            {c.title} <span>{c.tools.length}</span>
           </button>
         ))}
       </div>
       {note && <p className={styles.note} role="status">{note}</p>}
 
-      {!q && cat === "all" && recentTools.length > 0 && (
+      {!searching && cat === "all" && recentTools.length > 0 && (
         <section className={styles.recent} aria-label="Recently used tools">
           <h4>Jump back in</h4>
           <div>
-            {recentTools.map(({ tool, cat: c }) => (
-              <button key={tool.id} type="button" className={styles.recentChip} style={accentVars(c.key)} onClick={() => onOpen(tool.id)}>
-                <span className={styles.iconSm}>{toolIcon(tool.id)}</span>
-                {tool.name}
+            {recentTools.map((t) => (
+              <button key={t.id} type="button" className={styles.recentChip} style={accentVars(t.cat.key)} onClick={() => onOpen(t.id)}>
+                <span className={styles.iconSm}>{toolIcon(t.id)}</span>
+                {t.name}
               </button>
             ))}
           </div>
         </section>
       )}
 
-      {shown.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No tools match “{query}”.</p>
-          <button type="button" onClick={() => { setQuery(""); setCat("all"); }}>Clear search</button>
-        </div>
+      {searching ? (
+        matches.length ? (
+          <section className={styles.group} aria-label="Matching tools">
+            <header><h4>{matches.length} {matches.length === 1 ? "tool" : "tools"} <span>best match first</span></h4></header>
+            <ul className={styles.list}>{matches.map((t) => row(t, true))}</ul>
+          </section>
+        ) : (
+          <div className={styles.empty}>
+            <strong>No tool matches “{query.trim()}”{cat !== "all" ? " in this category" : ""}</strong>
+            {cat !== "all" && <button type="button" className={styles.link} onClick={() => setCat("all")}>Search all tools</button>}
+            <div className={styles.suggest}>
+              <span>Try</span>
+              {SUGGESTIONS.map((q) => <button key={q} type="button" onClick={() => { setCat("all"); setQuery(q); }}>{q}</button>)}
+            </div>
+          </div>
+        )
       ) : (
-        shown.map((c) => (
+        groups.map((c) => (
           <section key={c.key} className={styles.group} style={accentVars(c.key)} aria-labelledby={`tc-${c.key}`}>
             <header>
               <h4 id={`tc-${c.key}`}><i className={styles.dot} />{c.title}</h4>
               <p>{c.blurb}</p>
             </header>
-            <ul className={styles.list}>
-              {c.tools.map((t) => {
-                const ready = built.has(t.id);
-                return (
-                  <li key={t.id}>
-                    <button type="button" className={styles.row} onClick={() => onOpen(t.id)}>
-                      <span className={styles.icon}>{toolIcon(t.id)}</span>
-                      <span className={styles.text}>
-                        <b>{t.name}{!ready && <em>Soon</em>}</b>
-                        <small>{t.tagline}</small>
-                      </span>
-                      <span className={styles.chev} aria-hidden>{Icon.chevron}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <ul className={styles.list}>{c.tools.map((t) => row(t))}</ul>
           </section>
         ))
       )}

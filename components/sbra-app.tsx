@@ -12,6 +12,7 @@ import { LiveFeed } from "./live/live-feed";
 import { BusinessProfile, MemberDirectory, type ProfileTab } from "./directory/member-directory";
 import { InstantSavings } from "./savings/instant-savings";
 import { LibraryView } from "./library/library-view";
+import toolFrame from "./tools/tool-frame.module.css";
 import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { SupportPage } from "./support/support-page";
 import { ProfilePage } from "./profile/profile-page";
@@ -2532,12 +2533,6 @@ function ToolsView({
   }
 
   if (openTool) {
-    const back = (
-      <button className="tool-back" onClick={() => setOpenTool(null)}>
-        ← All tools
-      </button>
-    );
-
     let body: ReactElement;
     if (openTool.id === "referral-roi") {
       body = <ReferralRoiTool referrals={referrals} currentMemberId={currentMemberId} memberById={memberById} />;
@@ -2584,18 +2579,21 @@ function ToolsView({
 
     return (
       <section
-        className="tools-page tool-detail-page"
+        className={`tools-page tool-detail-page ${toolFrame.frame}`}
         style={dstyle ? ({ ["--accent" as string]: dstyle.accent, ["--tint" as string]: dstyle.tint }) : undefined}
       >
-        {back}
-        <article className="glass-panel tool-detail-hero">
-          <span className="tool-detail-icon" aria-hidden="true">{toolIcon(openTool.id)}</span>
-          <div className="tool-detail-hero-text">
-            <p className="section-label">{openCategory?.title ?? "Member tool"}</p>
+        <header className={toolFrame.head}>
+          <button type="button" className={toolFrame.back} aria-label="All tools" onClick={() => setOpenTool(null)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+            <span>All tools</span>
+          </button>
+          <span className={toolFrame.icon} aria-hidden="true">{toolIcon(openTool.id)}</span>
+          <div className={toolFrame.title}>
+            <small>{openCategory?.title ?? "Member tool"}</small>
             <h3>{openTool.name}</h3>
-            <p className="tool-detail-sub">{openTool.description}</p>
+            <p>{openTool.description}</p>
           </div>
-        </article>
+        </header>
         {body}
       </section>
     );

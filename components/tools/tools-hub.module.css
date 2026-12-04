@@ -2,9 +2,9 @@
   --hair: rgba(255, 255, 255, 0.08);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  max-width: 920px;
+  max-width: 880px;
   margin: 0 auto;
 }
 
@@ -31,10 +31,10 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  height: 46px;
-  padding: 0 16px;
+  height: 40px;
+  padding: 0 8px 0 12px;
   border: 1px solid var(--hair);
-  border-radius: 999px;
+  border-radius: 12px;
   color: var(--muted);
   background: rgba(255, 255, 255, 0.04);
 }
@@ -58,7 +58,7 @@
   color: var(--ink);
   background: transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .search button {
@@ -73,18 +73,18 @@
 .data {
   display: flex;
   gap: 4px;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--hair);
-  border-radius: 999px;
+  border-radius: 12px;
 }
 
 .data button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 9px;
   color: #c9cfd7;
   background: transparent;
   font: inherit;
@@ -112,16 +112,26 @@
 .chips button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
+  gap: 6px;
+  padding: 5px 11px;
   border: 1px solid var(--hair);
   border-radius: 999px;
   color: #c9cfd7;
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.chips button span {
+  color: #6b727d;
+  font-size: 11px;
+}
+
+.chips button[aria-selected="true"] span {
+  color: #4a5059;
 }
 
 .chips button[aria-selected="true"] {
@@ -153,7 +163,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .recent h4 {
@@ -208,8 +218,14 @@
 
 .group {
   display: grid;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.group h4 span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .group header {
@@ -223,7 +239,7 @@
 .group header p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .list {
@@ -233,7 +249,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--hair);
-  border-radius: 18px;
+  border-radius: 14px;
   background: linear-gradient(165deg, #15171a, #0e1012);
   list-style: none;
 }
@@ -257,10 +273,10 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: 100%;
   height: 100%;
-  padding: 12px 14px;
+  padding: 9px 12px;
   border: 0;
   color: var(--ink);
   background: transparent;
@@ -278,9 +294,9 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   color: var(--accent);
   background: var(--tint);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
@@ -292,8 +308,8 @@
 }
 
 .icon svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 
 .text {
@@ -306,8 +322,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 .text em {
@@ -325,7 +341,7 @@
 .text small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -349,23 +365,56 @@
 .empty {
   display: grid;
   justify-items: center;
-  gap: 8px;
-  padding: 30px 20px;
+  gap: 10px;
+  padding: 26px 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.empty strong {
+  font-size: 15px;
+}
+
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.suggest > span {
   color: var(--muted);
+  font-size: 13px;
 }
 
-.empty p {
-  margin: 0;
-}
-
-.empty button {
-  padding: 8px 16px;
-  border: 0;
+.hub.hub .suggest button {
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 999px;
-  color: #0b0c0e;
-  background: var(--chrome);
+  color: #c9cfd7;
+  background: transparent;
   font: inherit;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hub.hub .suggest button:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.hub.hub .link {
+  padding: 2px 8px;
+  border: 0;
+  color: #8fc3ee;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -392,13 +441,32 @@
 
   .chips {
     flex-wrap: nowrap;
-    margin: 0 -14px;
-    padding: 0 14px;
+    padding-bottom: 2px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .chips button {
     flex: none;
+  }
+
+  .group header p {
+    display: none;
+  }
+
+  .recent > div {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .recentChip {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .text small {
+    white-space: normal;
   }
 }
