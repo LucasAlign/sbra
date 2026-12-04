@@ -15,6 +15,7 @@ import { ToolsHub, rememberTool, toolIcon } from "./tools/tools-hub";
 import { SupportPage } from "./support/support-page";
 import { ProfilePage } from "./profile/profile-page";
 import { EventsPage } from "./events/events-page";
+import { ReferralsPage, ReferralComposer } from "./referrals/referrals-page";
 import { MemberAdBanner, type MemberAd } from "./live/member-ad";
 import { launchCategories } from "./launch/launch-wheel";
 import { NetworkExplorer } from "./network-explorer";
@@ -125,17 +126,6 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 
 type MemberTextField = "name" | "title" | "email" | "phone" | "bio";
 type DraftPostAttachment = PostAttachment & { file?: File };
-
-// A sent referral with no outcome after this many days is surfaced as a nudge.
-const STALE_REFERRAL_DAYS = 7;
-// Rolling window for the top-givers leaderboard. A calendar month reads empty
-// near the 1st; a rolling window always reflects recent giving activity.
-const LEADERBOARD_WINDOW_DAYS = 30;
-const REFERRAL_DAY_MS = 24 * 60 * 60 * 1000;
-
-function isReferralStale(referral: Referral, now: number): boolean {
-  return referral.status === "sent" && now - referral.createdAt >= STALE_REFERRAL_DAYS * REFERRAL_DAY_MS;
-}
 
 const demoAdminMember: Member = {
   id: "demo-admin",
@@ -2087,7 +2077,7 @@ export function SBRAApp() {
           />
         )}
         {!brand.directoryOnly && activeView === "referrals" && (
-          <ReferralsView
+          <ReferralsPage
             referrals={referrals}
             memberById={memberById}
             businessById={businessById}
@@ -4675,227 +4665,6 @@ function MemberModal({
   );
 }
 
-function referralAge(createdAt: number) {
-  const days = Math.max(0, Math.round((Date.now() - createdAt) / 86400000));
-  if (days === 0) return "today";
-  return `${days}d ago`;
-}
-
-function memberLine(member: Member | undefined, businessById: Map<string, Business>) {
-  if (!member) return "Unknown member";
-  const business = businessById.get(member.businessId);
-  return business ? `${member.name} · ${business.name}` : member.name;
-}
-
-function ReferralsView({
-  referrals,
-  memberById,
-  businessById,
-  currentMemberId,
-  onGive,
-  onEdit,
-  onMarkWon,
-  onMarkNotWon
-}: {
-  referrals: Referral[];
-  memberById: Map<string, Member>;
-  businessById: Map<string, Business>;
-  currentMemberId: string;
-  onGive: () => void;
-  onEdit: (referral: Referral) => void;
-  onMarkWon: (referral: Referral) => void;
-  onMarkNotWon: (referral: Referral) => void;
-}) {
-  const [referralTab, setReferralTab] = useState<"pending" | "received" | "sent">("pending");
-  const given = referrals.filter((referral) => referral.giverId === currentMemberId);
-  const received = referrals.filter((referral) => referral.receiverId === currentMemberId);
-  const wonGiven = given.filter((referral) => referral.status === "won");
-  const points = given.length * REFERRAL_SENT_POINTS + wonGiven.length * REFERRAL_WON_BONUS_POINTS;
-
-  const now = Date.now();
-  // Top connectors over a rolling monthly window, ranked by earned points.
-  const windowStart = now - LEADERBOARD_WINDOW_DAYS * REFERRAL_DAY_MS;
-  const giverStats = new Map<string, { giverId: string; sent: number; won: number; points: number }>();
-  for (const referral of referrals) {
-    if (referral.createdAt < windowStart) continue;
-    const stats = giverStats.get(referral.giverId) ?? { giverId: referral.giverId, sent: 0, won: 0, points: 0 };
-    stats.sent += 1;
-    stats.points += REFERRAL_SENT_POINTS;
-    if (referral.status === "won") { stats.won += 1; stats.points += REFERRAL_WON_BONUS_POINTS; }
-    giverStats.set(referral.giverId, stats);
-  }
-  const rankedGivers = [...giverStats.values()].sort((a, b) => b.points - a.points || b.sent - a.sent);
-  const topGivers = rankedGivers.slice(0, 5);
-  const myRankIndex = rankedGivers.findIndex((stats) => stats.giverId === currentMemberId);
-
-  return (
-    <section className="referrals-layout">
-      <div className="referral-heading">
-        <p>Keep your connections moving.</p>
-        <button className="primary-button" onClick={onGive}>+ Send a referral</button>
-      </div>
-      <div className="view-switch" role="group" aria-label="Referral view">
-        <button aria-pressed={referralTab === "pending"} onClick={() => setReferralTab("pending")}>Needs attention ({received.filter((r) => r.status === "sent").length})</button>
-        <button aria-pressed={referralTab === "received"} onClick={() => setReferralTab("received")}>Received ({received.length})</button>
-        <button aria-pressed={referralTab === "sent"} onClick={() => setReferralTab("sent")}>Sent ({given.length})</button>
-      </div>
-      <section className="referral-inbox" aria-label={referralTab === "pending" ? "Needs your attention" : referralTab === "received" ? "Received referrals" : "Sent referrals"}>
-        {(referralTab === "sent" ? given : referralTab === "pending" ? received.filter((r) => r.status === "sent") : received).map((referral) => (
-          <ReferralCard key={referral.id} referral={referral} perspective={referralTab === "sent" ? "given" : "received"} isStale={isReferralStale(referral, now)} memberById={memberById} businessById={businessById} onMarkWon={onMarkWon} onMarkNotWon={onMarkNotWon} onEdit={onEdit} />
-        ))}
-        {(referralTab === "sent" ? given.length === 0 : referralTab === "pending" ? !received.some((r) => r.status === "sent") : received.length === 0) && <div className="glass-panel empty-state">{referralTab === "pending" ? "You’re all caught up. No referrals need an update." : referralTab === "sent" ? "You haven’t sent a referral yet." : "No referrals received yet."}</div>}
-      </section>
-      <details className="glass-panel quiet-details">
-        <summary>How referrals work</summary>
-        <p>Send a lead or introduce two members. The receiving member marks the result Won or Not Won. You earn 10 points when you send a referral, plus 40 if it is Won.</p>
-        <p className="impact-note">Referral activity in this demo is illustrative.</p>
-      </details>
-      <details className="glass-panel quiet-details">
-        <summary>Your points & community leaderboard · {points} points</summary>
-      <div className="metric-grid">
-        <article className="glass-panel metric">
-          <span>Sent</span>
-          <strong>{given.length}</strong>
-          <p>Referrals you sent</p>
-        </article>
-        <article className="glass-panel metric">
-          <span>Received</span>
-          <strong>{received.length}</strong>
-          <p>Referrals to you</p>
-        </article>
-        <article className="glass-panel metric">
-          <span>Successful referrals</span>
-          <strong>{wonGiven.length}</strong>
-          <p>Your referrals marked Won</p>
-        </article>
-        <article className="glass-panel metric">
-          <span>Referral Points</span>
-          <strong>{points}</strong>
-          <p>10 sent + 40 Won bonus</p>
-        </article>
-      </div>
-
-      {topGivers.length > 0 && (
-        <div className="glass-panel leaderboard">
-          <div className="leaderboard-head">
-            <p className="section-label">Top Connector · last {LEADERBOARD_WINDOW_DAYS} days</p>
-            {myRankIndex >= 0 && <span className="leaderboard-you">You&apos;re #{myRankIndex + 1}</span>}
-          </div>
-          <ol className="leaderboard-list">
-            {topGivers.map((stats, index) => {
-              const member = memberById.get(stats.giverId);
-              const isYou = stats.giverId === currentMemberId;
-              return (
-                <li key={stats.giverId} className={isYou ? "leaderboard-row you" : "leaderboard-row"}>
-                  <span className="leaderboard-rank">{index + 1}</span>
-                  <span className="leaderboard-name">
-                    {member?.name ?? "SBRA member"}
-                    {isYou && <span className="leaderboard-tag">You</span>}
-                  </span>
-                  <span className="leaderboard-stat">
-                    {stats.sent} sent · {stats.won} won
-                  </span>
-                  <span className="leaderboard-credit">{stats.points} pts</span>
-                </li>
-              );
-            })}
-          </ol>
-          {myRankIndex >= topGivers.length && (
-            <p className="leaderboard-selfnote">
-              You&apos;re #{myRankIndex + 1} with {rankedGivers[myRankIndex].points} points — send another to climb.
-            </p>
-          )}
-        </div>
-      )}
-
-      </details>
-    </section>
-  );
-}
-
-function ReferralCard({
-  referral,
-  perspective,
-  isStale,
-  memberById,
-  businessById,
-  onMarkWon,
-  onMarkNotWon,
-  onEdit
-}: {
-  referral: Referral;
-  perspective: "given" | "received";
-  isStale: boolean;
-  memberById: Map<string, Member>;
-  businessById: Map<string, Business>;
-  onMarkWon: (referral: Referral) => void;
-  onMarkNotWon: (referral: Referral) => void;
-  onEdit: (referral: Referral) => void;
-}) {
-  const giver = memberById.get(referral.giverId);
-  const receiver = memberById.get(referral.receiverId);
-  const introduced = referral.introducedMemberId ? memberById.get(referral.introducedMemberId) : undefined;
-  const isClosed = referral.status === "won" || referral.status === "not_won";
-  const counterpart = perspective === "given" ? receiver : giver;
-
-  return (
-    <article className={`glass-panel referral-card status-${referral.status}`}>
-      <div className="referral-card-head">
-        <span className={`ref-kind ${referral.kind}`}>{referral.kind === "lead" ? "Lead" : "Intro"}</span>
-        <span className={`status-chip ref-status ${referral.status}`}>{referralStatusLabels[referral.status]}</span>
-        <span className="referral-age">{referralAge(referral.createdAt)}</span>
-      </div>
-
-      <p className="referral-direction">
-        {perspective === "given" ? "To " : "From "}
-        <strong>{memberLine(counterpart, businessById)}</strong>
-      </p>
-
-      {referral.kind === "lead" ? (
-        <p className="referral-prospect">
-          <span className="section-label">Prospect</span>
-          {referral.prospectName || "—"}
-          {referral.prospectContact ? ` · ${referral.prospectContact}` : ""}
-        </p>
-      ) : (
-        <p className="referral-prospect">
-          <span className="section-label">Introduce</span>
-          {memberLine(introduced, businessById)}
-        </p>
-      )}
-
-      <p className="referral-need">{referral.need}</p>
-
-      {isStale && !isClosed && (
-        <p className="referral-stale-chip">
-          {perspective === "received"
-            ? "Your move — update this"
-            : `Waiting on ${counterpart?.name?.split(" ")[0] ?? "them"}`}
-        </p>
-      )}
-
-      {referral.status === "won" && (
-        <div className="referral-closed">
-          <strong>Won · sender earned 50 points</strong>
-        </div>
-      )}
-      {referral.status === "not_won" && <div className="referral-closed lost">Not Won · sender earned 10 points</div>}
-
-      {perspective === "given" && !isClosed && <button className="secondary-button" onClick={() => onEdit(referral)}>Edit referral details</button>}
-      {perspective === "received" && !isClosed && (
-        <div className="referral-actions">
-          <button className="primary-button" onClick={() => onMarkWon(referral)}>
-            Won
-          </button>
-          <button className="secondary-button" onClick={() => onMarkNotWon(referral)}>
-            Not Won
-          </button>
-        </div>
-      )}
-    </article>
-  );
-}
-
 function GiveReferralModal({
   draft,
   editing = false,
@@ -4916,115 +4685,18 @@ function GiveReferralModal({
   onSubmit: () => void;
 }) {
   const dialogRef = useDialogFocus(onClose);
-  const others = eligibleReferralMembers(members, currentMemberId);
-  const introOptions = others.filter((member) => member.id !== draft.receiverId);
-  const canSubmit =
-    Boolean(draft.receiverId) &&
-    draft.need.trim().length > 0 &&
-    (draft.kind === "lead" ? hasLeadContact(draft.prospectName, draft.prospectContact) : Boolean(draft.introducedMemberId));
-
   return (
-    <div className="modal-backdrop open" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section ref={dialogRef} tabIndex={-1} className="glass-panel profile-modal" role="dialog" aria-modal="true" aria-labelledby="give-referral">
-        <button className="modal-close" onClick={onClose} aria-label="Close referral form">
-          Close
-        </button>
-        <div className="modal-head">
-          <div className="avatar large">+</div>
-          <div>
-            <p className="section-label">{editing ? "Update referral" : "New referral"}</p>
-            <h3 id="give-referral">{editing ? "Edit referral details" : "Give a referral"}</h3>
-            <p>Send a lead or make an introduction.</p>
-          </div>
-        </div>
-
-        <div hidden={editing} className="role-toggle referral-kind-toggle" role="group" aria-label="Referral kind">
-          <button
-            type="button"
-            className={draft.kind === "lead" ? "active" : ""}
-            aria-pressed={draft.kind === "lead"}
-            onClick={() => onChange({ ...draft, kind: "lead" })}
-          >
-            Lead (external prospect)
-          </button>
-          <button
-            type="button"
-            className={draft.kind === "intro" ? "active" : ""}
-            aria-pressed={draft.kind === "intro"}
-            onClick={() => onChange({ ...draft, kind: "intro" })}
-          >
-            Intro (member to member)
-          </button>
-        </div>
-
-        <form className="profile-form referral-form" onSubmit={(event) => event.preventDefault()}>
-          <label className="wide">
-            Refer to (required)
-            <select disabled={editing} value={draft.receiverId} onChange={(event) => onChange({ ...draft, receiverId: event.target.value })}>
-              <option value="">Choose a member…</option>
-              {others.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {memberLine(member, businessById)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {draft.kind === "lead" ? (
-            <>
-              <label>
-                Contact name (required)
-                <input
-                  value={draft.prospectName}
-                  onChange={(event) => onChange({ ...draft, prospectName: event.target.value })}
-                />
-              </label>
-              <label>
-                Email or phone (required)
-                <input
-                  value={draft.prospectContact}
-                  onChange={(event) => onChange({ ...draft, prospectContact: event.target.value })}
-                />
-              </label>
-              <label className="wide">
-                What they need (required)
-                <textarea value={draft.need} onChange={(event) => onChange({ ...draft, need: event.target.value })} />
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="wide">
-                Member to introduce (required)
-                <select
-                  disabled={editing} value={draft.introducedMemberId}
-                  onChange={(event) => onChange({ ...draft, introducedMemberId: event.target.value })}
-                >
-                  <option value="">Choose a member…</option>
-                  {introOptions.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {memberLine(member, businessById)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="wide">
-                Why connect them (required)
-                <textarea value={draft.need} onChange={(event) => onChange({ ...draft, need: event.target.value })} />
-              </label>
-            </>
-          )}
-        </form>
-
-        <div className="modal-actions">
-          <button className="secondary-button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="primary-button" disabled={!canSubmit} onClick={onSubmit}>
-            {editing ? "Save referral details" : "Send Referral"}
-          </button>
-        </div>
-      </section>
-    </div>
+    <ReferralComposer
+      dialogRef={dialogRef}
+      draft={draft}
+      editing={editing}
+      members={members}
+      currentMemberId={currentMemberId}
+      businessById={businessById}
+      onChange={onChange}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }
 
