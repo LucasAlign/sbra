@@ -452,7 +452,7 @@ export function AskGary({
               </div>
             ) : (
               entries.map((entry, i) => (
-                <div key={i} className={styles[entry.kind]}>
+                <div key={i} className={styles[entry.kind]} data-selectable={entry.kind === "gary" || undefined}>
                   {entry.kind === "gary" ? renderReply(entry.text) : entry.kind === "action" ? <><span aria-hidden>✓</span> {entry.text}</> : entry.text}
                 </div>
               ))

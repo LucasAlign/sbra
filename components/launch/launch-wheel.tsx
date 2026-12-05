@@ -96,6 +96,7 @@ const REACH = 0.42; // proximity falloff, fraction of wheel size
 const HOVER_INTENT_MS = 240; // how long the mouse rests on a section before its ring opens
 const LEAVE_GRACE_MS = 320; // how long the mouse can stray outside before the ring closes
 const SETTLE_MS = 640; // options ignore clicks until they've swirled into place
+const LONG_PRESS_MS = 480; // on touch, holding a section this long goes straight in
 
 export function LaunchWheel({
   onLaunch,
@@ -114,6 +115,9 @@ export function LaunchWheel({
   const hoverTimer = useRef(0);
   const leaveTimer = useRef(0);
   const settleTimer = useRef(0);
+  const pressTimer = useRef(0);
+  const longPressed = useRef(false);
+  const [pressing, setPressing] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [settled, setSettled] = useState(false);
@@ -128,6 +132,7 @@ export function LaunchWheel({
       window.clearTimeout(hoverTimer.current);
       window.clearTimeout(leaveTimer.current);
       window.clearTimeout(settleTimer.current);
+      window.clearTimeout(pressTimer.current);
     },
     []
   );
@@ -154,6 +159,11 @@ export function LaunchWheel({
       setSettled(true);
       if (focusFirst) optionRefs.current[0]?.focus({ preventScroll: true });
     }, SETTLE_MS);
+  }
+
+  function endPress() {
+    window.clearTimeout(pressTimer.current);
+    setPressing(null);
   }
 
   function close(refocus = false) {
@@ -301,8 +311,34 @@ export function LaunchWheel({
                     window.clearTimeout(hoverTimer.current);
                     hoverTimer.current = window.setTimeout(() => open(category.key), HOVER_INTENT_MS);
                   }}
-                  onPointerLeave={() => window.clearTimeout(hoverTimer.current)}
+                  onPointerLeave={() => {
+                    window.clearTimeout(hoverTimer.current);
+                    endPress();
+                  }}
+                  onPointerDown={(event) => {
+                    // Touch: a tap opens the ring; press and hold goes straight to the section.
+                    if (event.pointerType === "mouse" || launching || isOpen) return;
+                    longPressed.current = false;
+                    setPressing(category.key);
+                    window.clearTimeout(pressTimer.current);
+                    pressTimer.current = window.setTimeout(() => {
+                      longPressed.current = true;
+                      setPressing(null);
+                      if (openKey) close();
+                      navigator.vibrate?.(12);
+                      zoomInto(category.key, () => onLaunch(category));
+                    }, LONG_PRESS_MS);
+                  }}
+                  onPointerUp={endPress}
+                  onPointerCancel={endPress}
+                  onContextMenu={(event) => event.preventDefault()}
+                  data-pressing={pressing === category.key || undefined}
                   onClick={(event) => {
+                    if (longPressed.current) {
+                      // The hold already launched this section; ignore the click that follows.
+                      longPressed.current = false;
+                      return;
+                    }
                     const pointer = (event.nativeEvent as PointerEvent).pointerType;
                     select(category, pointer === "mouse" ? "mouse" : "other");
                   }}
@@ -381,6 +417,9 @@ export function LaunchWheel({
         </div>
       </main>
 
+      <p className={styles.touchHint} aria-hidden={Boolean(openKey)}>
+        Tap to explore <i /> Press &amp; hold to go straight in
+      </p>
       <footer className={styles.footer}>Small Business Resource Association</footer>
     </div>
   );
