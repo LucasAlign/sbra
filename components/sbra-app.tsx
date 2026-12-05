@@ -570,6 +570,9 @@ export function SBRAApp() {
   // When a home-page quick link opens a specific tool, we stash its id here and
   // navigate to the Tools view, which reads and clears it on mount.
   const [pendingToolId, setPendingToolId] = useState<string | null>(null);
+  // A tab inside a section, picked on the home wheel (#view=referrals&sub=sent).
+  const [pendingSub, setPendingSub] = useState<{ view: ViewKey; sub: string } | null>(null);
+  const subFor = (view: ViewKey) => (pendingSub?.view === view ? pendingSub.sub : undefined);
   const [activeOrganizationId, setActiveOrganizationId] = useState("sbra");
   const activeOrganization = getCommunityOrganization(activeOrganizationId);
   const nationalDemo = nationwideCommunities.find(c => c.id === activeOrganizationId);
@@ -764,6 +767,7 @@ export function SBRAApp() {
     selectOrganization(location.community);
     setActiveView(location.view === "admin" && role !== "admin" ? "community" : location.view);
     if (location.tool) setPendingToolId(location.tool);
+    setPendingSub(location.sub ? { view: location.view, sub: location.sub } : null);
     setClientReady(true);
   }, []);
 
@@ -773,6 +777,8 @@ export function SBRAApp() {
       selectOrganization(location.community);
       setActiveView(location.view === "admin" && role !== "admin" ? "community" : location.view);
       if (location.tool) setPendingToolId(location.tool);
+      if (location.sub) setPendingSub({ view: location.view, sub: location.sub });
+    setPendingSub(location.sub ? { view: location.view, sub: location.sub } : null);
     };
     window.addEventListener("popstate", restoreLocation);
     window.addEventListener("hashchange", restoreLocation);
@@ -1535,6 +1541,7 @@ export function SBRAApp() {
   const roleLabel = role === "admin" ? "Admin" : "Member";
 
   function selectNav(view: ViewKey) {
+    setPendingSub(null);
     changeView(view);
   }
 
@@ -2006,11 +2013,13 @@ export function SBRAApp() {
             onOpenOffer={(business) => openBusiness(business, "offer")}
             onAsk={() => { setPostCategory("Question"); setComposerOpen(true); selectNav("community"); }}
             spanish={brand.spanish}
+            initialTab={subFor("opportunities")}
           />
         )}
 
         {!brand.directoryOnly && activeView === "community" && (
           <LiveFeed
+            initialFilter={subFor("community")}
             posts={feedPosts}
             events={events}
             referrals={referrals}
@@ -2078,6 +2087,7 @@ export function SBRAApp() {
         )}
         {!brand.directoryOnly && activeView === "referrals" && (
           <ReferralsPage
+            initialTab={subFor("referrals")}
             referrals={referrals}
             memberById={memberById}
             businessById={businessById}
@@ -2090,6 +2100,7 @@ export function SBRAApp() {
         )}
         {!brand.directoryOnly && activeView === "events" && (
           <EventsPage
+            initialScope={subFor("events")}
             events={events}
             rsvps={rsvps}
             memberById={memberById}
@@ -2109,7 +2120,7 @@ export function SBRAApp() {
             canCreate={role === "admin"}
           />
         )}
-        {!brand.directoryOnly && activeView === "learn" && <LibraryView />}
+        {!brand.directoryOnly && activeView === "learn" && <LibraryView initialTab={subFor("learn")} />}
         {!brand.directoryOnly && activeView === "tools" && (
           <ToolsView
             referrals={referrals}

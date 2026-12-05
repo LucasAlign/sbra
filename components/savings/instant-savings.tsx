@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { directoryCategory } from "@/lib/directory-quality";
 import { searchDirectory, stem, words } from "@/lib/directory-search";
 import type { Business } from "@/lib/types";
@@ -76,16 +76,23 @@ export function InstantSavings({
   myBusinessId,
   onOpenOffer,
   onAsk,
-  spanish = false
+  spanish = false,
+  initialTab
 }: {
   businesses: Business[];
   myBusinessId?: string;
   onOpenOffer: (business: Business) => void;
   onAsk: () => void;
   spanish?: boolean;
+  initialTab?: string;
 }) {
   const t = (en: string, es: string) => (spanish ? es : en);
-  const [tab, setTab] = useState<Tab>("offers");
+  const asTab = (value?: string) => (value === "offers" || value === "perks" || value === "insurance" ? value : undefined);
+  const [tab, setTab] = useState<Tab>(asTab(initialTab) ?? "offers");
+  useEffect(() => {
+    const next = asTab(initialTab);
+    if (next) setTab(next);
+  }, [initialTab]);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | DealKind>("all");
   const [industry, setIndustry] = useState("all");

@@ -27,8 +27,13 @@ const PAGE = 12;
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 const minutes = (duration: string) => `${Math.round(Number(duration.split(":")[0]) + Number(duration.split(":")[1]) / 60)} min`;
 
-export function LibraryView() {
-  const [tab, setTab] = useState<Tab>("podcast");
+export function LibraryView({ initialTab }: { initialTab?: string } = {}) {
+  const asTab = (value?: string) => TABS.find(([key]) => key === value)?.[0];
+  const [tab, setTab] = useState<Tab>(asTab(initialTab) ?? "podcast");
+  useEffect(() => {
+    const next = asTab(initialTab);
+    if (next) setTab(next);
+  }, [initialTab]);
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<LibraryTopic | "All">("All");
   const [limit, setLimit] = useState(PAGE);
