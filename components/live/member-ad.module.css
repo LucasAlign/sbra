@@ -1,0 +1,316 @@
+.ad {
+  --accent: #2f8fdc;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 14px;
+  padding: 18px 22px 26px;
+  border-radius: 22px;
+  background: linear-gradient(150deg, #15171a, #0b0c0e);
+}
+
+/* Chrome rim that slowly sweeps around the card. */
+.rim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--angle, 0deg), rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.55) 10%, var(--accent) 16%, rgba(255, 255, 255, 0.08) 26%, rgba(255, 255, 255, 0.08));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin 6s linear infinite;
+}
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spin {
+  to {
+    --angle: 360deg;
+  }
+}
+
+/* Accent-colored light that drifts behind the content. */
+.glow {
+  position: absolute;
+  inset: -40% -10%;
+  z-index: -2;
+  background:
+    radial-gradient(closest-side at 20% 50%, color-mix(in srgb, var(--accent) 38%, transparent), transparent),
+    radial-gradient(closest-side at 80% 30%, rgba(184, 26, 31, 0.22), transparent);
+  filter: blur(18px);
+  animation: drift 9s ease-in-out infinite alternate;
+  transition: background 0.6s;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(-6%, 4%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(8%, -6%, 0) scale(1.12);
+  }
+}
+
+/* A light sweep across the card every few seconds. */
+.sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.09) 47%, rgba(255, 255, 255, 0.02) 53%, transparent 65%);
+  transform: translateX(-100%);
+  animation: sheen 4.5s ease-in-out 1s infinite;
+}
+
+@keyframes sheen {
+  0%,
+  55% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.slide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  animation: slideIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  padding: 10px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 34px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: float 5s ease-in-out infinite, logoIn 0.8s cubic-bezier(0.2, 0.9, 0.2, 1.2) both;
+}
+
+.logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.monogram {
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  color: #111;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-4px) rotate(-1.5deg);
+  }
+}
+
+@keyframes logoIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+  }
+}
+
+.copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #e9edf2;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kicker span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.headline {
+  display: block;
+  color: #fff;
+  font-size: clamp(17px, 1.6vw, 22px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.headline span {
+  display: inline-block;
+  animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+
+.body {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: fadeUp 0.6s 0.45s both;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  color: #0b0c0e;
+  background: var(--chrome);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: fadeUp 0.6s 0.6s both;
+}
+
+.cta svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.25s;
+}
+
+.ad:hover .cta svg {
+  transform: translateX(3px);
+}
+
+.dots {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+}
+
+.dot::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.progress {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), #fff);
+  transform-origin: left;
+  animation: progress var(--rotate) linear both;
+}
+
+.ad[data-paused] .progress {
+  animation-play-state: paused;
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .ad {
+    padding: 14px 14px 22px;
+    border-radius: 18px;
+  }
+
+  .slide {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .logo {
+    width: 58px;
+    height: 58px;
+    border-radius: 15px;
+    padding: 7px;
+  }
+
+  .cta,
+  .body {
+    display: none;
+  }
+
+  .dots {
+    left: 14px;
+    right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rim,
+  .glow,
+  .sheen,
+  .logo,
+  .slide,
+  .headline span,
+  .body,
+  .cta {
+    animation: none;
+  }
+}
+
+.ad.ad button {
+  min-height: 0;
+  box-shadow: none;
+}

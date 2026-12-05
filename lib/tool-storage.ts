@@ -28,7 +28,8 @@ export const TOOL_KEYS = {
   crm: "sbra.tool.crm",
   tax: "sbra.tool.tax",
   grants: "sbra.tool.grants",
-  docs: "sbra.tool.docs"
+  docs: "sbra.tool.docs",
+  breakeven: "sbra.tool.breakeven"
 } as const;
 
 export type ToolKey = (typeof TOOL_KEYS)[keyof typeof TOOL_KEYS];
@@ -103,7 +104,8 @@ const TOOL_LABELS: Record<string, string> = {
   [TOOL_KEYS.crm]: "CRM workspace",
   [TOOL_KEYS.tax]: "Tax calendar",
   [TOOL_KEYS.grants]: "Grant tracking",
-  [TOOL_KEYS.docs]: "Saved documents"
+  [TOOL_KEYS.docs]: "Saved documents",
+  [TOOL_KEYS.breakeven]: "Break-even numbers"
 };
 
 export type ImportPreviewEntry = { key: string; label: string; hadExisting: boolean };

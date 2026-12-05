@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Providers } from "./providers";
 import "./globals.css";
 import "./member-experience.css";
+import "./theme-chrome.css";
 
 export const metadata: Metadata = {
   title: "Collab — Your Community. A Wider Business Network.",
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#001167"
+  themeColor: "#000000"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
