@@ -80,3 +80,8 @@ test("a tool picked on the home wheel deep-links into that tool", () => {
   assert.deepEqual(readAppLocation("#view=tools&tool=invoice-quote"), { view: "tools", community: "sbra", tool: "invoice-quote" });
   assert.deepEqual(readAppLocation("#view=directory&tool=invoice-quote"), { view: "directory", community: "sbra" });
 });
+
+test("a section option picked on the home wheel carries the tab to open", () => {
+  assert.deepEqual(readAppLocation("#view=referrals&sub=sent"), { view: "referrals", community: "sbra", sub: "sent" });
+  assert.deepEqual(readAppLocation("#view=community&sub=The%20Pitch"), { view: "community", community: "sbra", sub: "The Pitch" });
+});

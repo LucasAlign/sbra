@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { Business, Member, Referral, ReferralKind } from "@/lib/types";
 import { initials } from "@/lib/seed-data";
 import { REFERRAL_SENT_POINTS, REFERRAL_WON_BONUS_POINTS } from "@/lib/referral-points";
@@ -68,7 +68,8 @@ export function ReferralsPage({
   onGive,
   onEdit,
   onMarkWon,
-  onMarkNotWon
+  onMarkNotWon,
+  initialTab
 }: {
   referrals: Referral[];
   memberById: Map<string, Member>;
@@ -78,8 +79,14 @@ export function ReferralsPage({
   onEdit: (referral: Referral) => void;
   onMarkWon: (referral: Referral) => void;
   onMarkNotWon: (referral: Referral) => void;
+  initialTab?: string;
 }) {
-  const [tab, setTab] = useState<"all" | "sent" | "received">("all");
+  const asTab = (value?: string) => (value === "sent" || value === "received" || value === "all" ? value : undefined);
+  const [tab, setTab] = useState<"all" | "sent" | "received">(asTab(initialTab) ?? "all");
+  useEffect(() => {
+    const next = asTab(initialTab);
+    if (next) setTab(next);
+  }, [initialTab]);
   const now = Date.now();
   const bizName = (m?: Member) => (m ? businessById.get(m.businessId)?.name : undefined);
 

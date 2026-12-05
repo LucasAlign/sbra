@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ViewKey } from "@/lib/types";
 import { SbraMark } from "./sbra-mark";
-import { toolIcon } from "../tools/tools-hub";
+import { launchOptions, type LaunchOption, type LaunchTarget } from "./launch-options";
 import styles from "./launch-wheel.module.css";
 
 export type LaunchCategory = {
@@ -90,66 +90,81 @@ export const launchCategories: LaunchCategory[] = [
   }
 ];
 
-// The tools that fan out around the Tools button. Ids match the Tools hub.
-export const launchTools: { id: string; label: string; blurb: string; accent: string }[] = [
-  { id: "networking-crm", label: "CRM", blurb: "Customers, follow-ups & notes", accent: "#2f8fdc" },
-  { id: "referral-roi", label: "Referrals", blurb: "Points from the connections you make", accent: "#ff3b41" },
-  { id: "invoice-quote", label: "Invoices", blurb: "Quotes & invoices in a minute", accent: "#f7d744" },
-  { id: "pricing-margin", label: "Pricing", blurb: "Price right & protect your margin", accent: "#2f8fdc" },
-  { id: "marketing-content", label: "Marketing", blurb: "Posts, emails & a content plan", accent: "#ff3b41" },
-  { id: "loan-cashflow", label: "Loans", blurb: "Payments & cash-flow runway", accent: "#f7d744" },
-  { id: "breakeven-onepager", label: "Break-even", blurb: "What you need to sell to profit", accent: "#2f8fdc" },
-  { id: "goal-kpi", label: "Goals", blurb: "Targets & the numbers that matter", accent: "#ff3b41" },
-  { id: "health-scorecard", label: "Scorecard", blurb: "A quick business health check", accent: "#f7d744" },
-  { id: "tax-calendar", label: "Tax dates", blurb: "Deadlines for your business type", accent: "#2f8fdc" },
-  { id: "grant-finder", label: "Grants", blurb: "Local funding & free help", accent: "#ff3b41" },
-  { id: "doc-templates", label: "Templates", blurb: "Contracts, letters & forms", accent: "#f7d744" }
-];
-
 const RADIUS = 0.39; // fraction of wheel size
-const TOOL_RADIUS = 0.37; // fraction of wheel size for the tool ring
+const RING_RADIUS = 0.37; // fraction of wheel size for a section's option ring
 const REACH = 0.42; // proximity falloff, fraction of wheel size
+const HOVER_INTENT_MS = 240; // how long the mouse rests on a section before its ring opens
+const LEAVE_GRACE_MS = 320; // how long the mouse can stray outside before the ring closes
+const SETTLE_MS = 640; // options ignore clicks until they've swirled into place
 
 export function LaunchWheel({
   onLaunch,
-  onLaunchTool,
+  onLaunchTarget,
   onAskGary
 }: {
   onLaunch: (category: LaunchCategory) => void;
-  onLaunchTool?: (toolId: string) => void;
+  onLaunchTarget?: (target: LaunchTarget) => void;
   onAskGary: () => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const frame = useRef(0);
-  const toolRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const toolsButton = useRef<HTMLButtonElement | null>(null);
+  const hoverTimer = useRef(0);
+  const leaveTimer = useRef(0);
+  const settleTimer = useRef(0);
   const [launching, setLaunching] = useState<string | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const [hoveredTool, setHoveredTool] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const openCategory = launchCategories.find((category) => category.key === openKey);
+  const options: LaunchOption[] = openKey && onLaunchTarget ? launchOptions[openKey] ?? [] : [];
 
-  // Escape closes the tool ring and hands focus back to the Tools button.
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      window.clearTimeout(hoverTimer.current);
+      window.clearTimeout(leaveTimer.current);
+      window.clearTimeout(settleTimer.current);
+    },
+    []
+  );
+
+  // Escape closes the ring and hands focus back to the section's button.
   useEffect(() => {
-    if (!toolsOpen) return;
+    if (!openKey) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      closeTools();
+      if (event.key === "Escape") close(true);
     };
     window.addEventListener("keydown", onKey);
-    const focusFirst = window.setTimeout(() => toolRefs.current[0]?.focus({ preventScroll: true }), 380);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.clearTimeout(focusFirst);
-    };
-  }, [toolsOpen]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openKey]);
 
-  function closeTools() {
-    setToolsOpen(false);
-    setHoveredTool(null);
-    toolsButton.current?.focus({ preventScroll: true });
+  function open(key: string, focusFirst = false) {
+    if (launching || !onLaunchTarget || !launchOptions[key]?.length) return;
+    window.clearTimeout(leaveTimer.current);
+    window.clearTimeout(settleTimer.current);
+    reset();
+    setHovered(null);
+    setSettled(false);
+    setOpenKey(key);
+    settleTimer.current = window.setTimeout(() => {
+      setSettled(true);
+      if (focusFirst) optionRefs.current[0]?.focus({ preventScroll: true });
+    }, SETTLE_MS);
+  }
+
+  function close(refocus = false) {
+    window.clearTimeout(hoverTimer.current);
+    window.clearTimeout(leaveTimer.current);
+    window.clearTimeout(settleTimer.current);
+    const index = launchCategories.findIndex((category) => category.key === openKey);
+    setOpenKey(null);
+    setSettled(false);
+    setHovered(null);
+    if (refocus && index >= 0) itemRefs.current[index]?.focus({ preventScroll: true });
   }
 
   const track = (clientX: number, clientY: number) => {
@@ -176,55 +191,66 @@ export function LaunchWheel({
     });
   };
 
-  const reset = () => {
+  function reset() {
     cancelAnimationFrame(frame.current);
     stageRef.current?.style.setProperty("--tx", "0");
     stageRef.current?.style.setProperty("--ty", "0");
     itemRefs.current.forEach((item) => item?.style.setProperty("--p", "0"));
+  }
+
+  const zoomInto = (key: string, go: () => void) => {
+    if (launching) return;
+    window.clearTimeout(leaveTimer.current);
+    setLaunching(key);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(go, reduced ? 0 : 520);
   };
 
-  const launch = (category: LaunchCategory) => {
+  // Clicking a section: the open one (now in the middle) goes to its main page. A closed
+  // one opens its ring on a touch screen or the keyboard, and goes straight in with a mouse.
+  const select = (category: LaunchCategory, viaPointer: "mouse" | "other") => {
     if (launching) return;
-    if (category.key === "tools" && onLaunchTool) {
-      if (toolsOpen) closeTools();
-      else {
-        reset();
-        setToolsOpen(true);
-      }
+    if (openKey === category.key || !onLaunchTarget || !launchOptions[category.key]?.length) {
+      zoomInto(category.key, () => onLaunch(category));
       return;
     }
-    setLaunching(category.key);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.setTimeout(() => onLaunch(category), reduced ? 0 : 520);
+    if (viaPointer === "mouse") {
+      window.clearTimeout(hoverTimer.current);
+      zoomInto(category.key, () => onLaunch(category));
+      return;
+    }
+    open(category.key, true);
   };
 
-  const launchTool = (toolId: string) => {
-    if (launching || !onLaunchTool) return;
-    setLaunching(`tool:${toolId}`);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.setTimeout(() => onLaunchTool(toolId), reduced ? 0 : 520);
-  };
-
-  const shownTool = launchTools.find((tool) => tool.id === hoveredTool);
+  const shown = options.find((option) => option.id === hovered);
 
   return (
     <div
       ref={stageRef}
       className={styles.stage}
       data-launching={launching ?? undefined}
-      data-tools-open={toolsOpen || undefined}
-      onPointerMove={(event) => !toolsOpen && event.pointerType === "mouse" && track(event.clientX, event.clientY)}
+      data-ring-open={openKey ?? undefined}
+      data-settled={settled || undefined}
+      onPointerMove={(event) => !openKey && event.pointerType === "mouse" && track(event.clientX, event.clientY)}
       onPointerLeave={reset}
       onClick={(event) => {
-        // A click on the empty stage closes the tool ring.
-        if (toolsOpen && !(event.target as HTMLElement).closest("button")) closeTools();
+        // A click on the empty stage closes the ring.
+        if (openKey && !(event.target as HTMLElement).closest("button")) close();
       }}
     >
       <div className={styles.spotlight} aria-hidden />
       <div className={styles.grain} aria-hidden />
 
       <main className={styles.center}>
-        <div ref={wheelRef} className={styles.wheel}>
+        <div
+          ref={wheelRef}
+          className={styles.wheel}
+          onPointerEnter={() => window.clearTimeout(leaveTimer.current)}
+          onPointerLeave={(event) => {
+            window.clearTimeout(hoverTimer.current);
+            if (openKey && event.pointerType === "mouse") leaveTimer.current = window.setTimeout(() => close(), LEAVE_GRACE_MS);
+          }}
+        >
           <div className={styles.rings} aria-hidden>
             <span />
             <span />
@@ -232,7 +258,7 @@ export function LaunchWheel({
           </div>
 
           <div className={styles.core}>
-            <button type="button" className={styles.gary} onClick={onAskGary} aria-label="Ask Gary, your SBRA guide">
+            <button type="button" className={styles.gary} onClick={onAskGary} aria-label="Ask Gary, your SBRA guide" tabIndex={openKey ? -1 : undefined}>
               <span className={styles.garyHalo} aria-hidden />
               <SbraMark className={styles.mark} />
             </button>
@@ -247,20 +273,21 @@ export function LaunchWheel({
             {launchCategories.map((category, index) => {
               const angle = -90 + (360 / launchCategories.length) * index;
               const rad = (angle * Math.PI) / 180;
+              const hasRing = Boolean(onLaunchTarget && launchOptions[category.key]?.length);
+              const isOpen = openKey === category.key;
               return (
                 <button
                   key={category.key}
                   ref={(node) => {
                     itemRefs.current[index] = node;
-                    if (category.key === "tools") toolsButton.current = node;
                   }}
                   type="button"
                   className={styles.item}
                   data-active={launching === category.key || undefined}
-                  data-tools={category.key === "tools" && onLaunchTool ? "" : undefined}
-                  aria-expanded={category.key === "tools" && onLaunchTool ? toolsOpen : undefined}
-                  aria-controls={category.key === "tools" && onLaunchTool ? "launch-tool-ring" : undefined}
-                  tabIndex={toolsOpen && category.key !== "tools" ? -1 : undefined}
+                  data-open={isOpen || undefined}
+                  aria-expanded={hasRing ? isOpen : undefined}
+                  aria-controls={hasRing ? "launch-option-ring" : undefined}
+                  tabIndex={openKey && !isOpen ? -1 : undefined}
                   style={{
                     left: `${50 + Math.cos(rad) * RADIUS * 100}%`,
                     top: `${50 + Math.sin(rad) * RADIUS * 100}%`,
@@ -269,7 +296,16 @@ export function LaunchWheel({
                     ["--dx" as string]: (-Math.cos(rad) * RADIUS).toFixed(4),
                     ["--dy" as string]: (-Math.sin(rad) * RADIUS).toFixed(4)
                   }}
-                  onClick={() => launch(category)}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType !== "mouse" || !hasRing || openKey) return;
+                    window.clearTimeout(hoverTimer.current);
+                    hoverTimer.current = window.setTimeout(() => open(category.key), HOVER_INTENT_MS);
+                  }}
+                  onPointerLeave={() => window.clearTimeout(hoverTimer.current)}
+                  onClick={(event) => {
+                    const pointer = (event.nativeEvent as PointerEvent).pointerType;
+                    select(category, pointer === "mouse" ? "mouse" : "other");
+                  }}
                   aria-describedby={`launch-${category.key}`}
                 >
                   <span className={styles.disc}>
@@ -287,49 +323,59 @@ export function LaunchWheel({
             })}
           </nav>
 
-          {onLaunchTool && (
-            <div id="launch-tool-ring" className={styles.toolRing} role="group" aria-label="Business tools" aria-hidden={!toolsOpen}>
-              <span className={styles.toolOrbit} aria-hidden />
-              <p className={styles.toolCaption} aria-live="polite">
-                <b>{shownTool ? shownTool.label : "Choose a tool"}</b>
-                <span>{shownTool ? shownTool.blurb : "Press Esc or tap Tools to close"}</span>
+          {onLaunchTarget && (
+            <div
+              id="launch-option-ring"
+              className={styles.optionRing}
+              role="group"
+              aria-label={openCategory ? `${openCategory.label} options` : "Section options"}
+              aria-hidden={!openKey}
+            >
+              <span className={styles.orbit} aria-hidden />
+              <p className={styles.caption} aria-live="polite">
+                <b>{shown ? shown.label : openCategory?.label ?? ""}</b>
+                <span>{shown ? shown.blurb : openCategory ? `Pick one, or tap ${openCategory.label} for everything` : ""}</span>
               </p>
-              {launchTools.map((tool, index) => {
-                const angle = -90 + (360 / launchTools.length) * index;
-                const rad = (angle * Math.PI) / 180;
-                return (
-                  <button
-                    key={tool.id}
-                    ref={(node) => {
-                      toolRefs.current[index] = node;
-                    }}
-                    type="button"
-                    className={styles.tool}
-                    tabIndex={toolsOpen ? 0 : -1}
-                    data-active={launching === `tool:${tool.id}` || undefined}
-                    style={{
-                      ["--x" as string]: (Math.cos(rad) * TOOL_RADIUS).toFixed(4),
-                      ["--y" as string]: (Math.sin(rad) * TOOL_RADIUS).toFixed(4),
-                      ["--accent" as string]: tool.accent,
-                      ["--i" as string]: index,
-                      ["--spin" as string]: `${angle + 90}deg`
-                    }}
-                    onClick={() => launchTool(tool.id)}
-                    onPointerEnter={() => setHoveredTool(tool.id)}
-                    onPointerLeave={() => setHoveredTool((current) => (current === tool.id ? null : current))}
-                    onFocus={(event) => event.currentTarget.matches(":focus-visible") && setHoveredTool(tool.id)}
-                    aria-label={`${tool.label}: ${tool.blurb}`}
-                  >
-                    <span className={styles.toolDisc}>
-                      <span className={styles.ring} aria-hidden />
-                      <span className={styles.toolGlyph} aria-hidden>
-                        {toolIcon(tool.id)}
+              {/* Rendered for every section so the swirl has elements to animate both ways. */}
+              {launchCategories.map((category) =>
+                (launchOptions[category.key] ?? []).map((option, index, list) => {
+                  const step = 360 / list.length;
+                  const live = openKey === category.key;
+                  return (
+                    <button
+                      key={`${category.key}-${option.id}`}
+                      ref={(node) => {
+                        if (live) optionRefs.current[index] = node;
+                      }}
+                      type="button"
+                      className={styles.option}
+                      data-live={live || undefined}
+                      data-active={launching === `option:${category.key}:${option.id}` || undefined}
+                      tabIndex={live ? 0 : -1}
+                      aria-hidden={!live}
+                      style={{
+                        ["--a" as string]: `${index * step}deg`,
+                        ["--i" as string]: index,
+                        ["--n" as string]: list.length,
+                        ["--accent" as string]: option.accent
+                      }}
+                      onClick={() => live && zoomInto(`option:${category.key}:${option.id}`, () => onLaunchTarget(option.target))}
+                      onPointerEnter={() => live && setHovered(option.id)}
+                      onPointerLeave={() => setHovered((current) => (current === option.id ? null : current))}
+                      onFocus={(event) => live && event.currentTarget.matches(":focus-visible") && setHovered(option.id)}
+                      aria-label={`${option.label}: ${option.blurb}`}
+                    >
+                      <span className={styles.optionDisc}>
+                        <span className={styles.ring} aria-hidden />
+                        <span className={styles.optionGlyph} aria-hidden>
+                          {option.icon}
+                        </span>
                       </span>
-                    </span>
-                    <span className={styles.toolLabel}>{tool.label}</span>
-                  </button>
-                );
-              })}
+                      <span className={styles.optionLabel}>{option.label}</span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           )}
         </div>

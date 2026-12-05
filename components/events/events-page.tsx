@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommunityEvent, EventType, Member, Rsvp, RsvpStatus } from "@/lib/types";
 import { eventTypeLabels } from "@/lib/types";
 import { initials } from "@/lib/seed-data";
@@ -71,7 +71,8 @@ export function EventsPage({
   canCreate,
   onCreate,
   onRsvp,
-  onToggleCheckIn
+  onToggleCheckIn,
+  initialScope
 }: {
   events: CommunityEvent[];
   rsvps: Rsvp[];
@@ -81,8 +82,14 @@ export function EventsPage({
   onCreate: () => void;
   onRsvp: (eventId: string, status: RsvpStatus) => void;
   onToggleCheckIn: (eventId: string) => void;
+  initialScope?: string;
 }) {
-  const [scope, setScope] = useState<Scope>("upcoming");
+  const asScope = (value?: string) => (value === "upcoming" || value === "mine" || value === "past" ? value : undefined);
+  const [scope, setScope] = useState<Scope>(asScope(initialScope) ?? "upcoming");
+  useEffect(() => {
+    const next = asScope(initialScope);
+    if (next) setScope(next);
+  }, [initialScope]);
   const [type, setType] = useState<EventType | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
   const now = Date.now();

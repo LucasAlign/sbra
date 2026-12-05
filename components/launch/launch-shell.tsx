@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AskGary } from "../gary/ask-gary";
 import { LaunchWheel } from "./launch-wheel";
+import { targetHash } from "./launch-options";
 import { SbraMark } from "./sbra-mark";
 import styles from "./launch-shell.module.css";
 
@@ -51,7 +52,10 @@ export function LaunchShell({ children }: { children: ReactNode }) {
       {mode === "wheel" ? (
         <LaunchWheel
           onLaunch={(category) => enterApp(category.view)}
-          onLaunchTool={(toolId) => enterApp(`tools&tool=${encodeURIComponent(toolId)}`)}
+          onLaunchTarget={(target) => {
+            window.history.pushState(null, "", `#${targetHash(target)}`);
+            setMode("app");
+          }}
           onAskGary={() => setGaryOpen(true)}
         />
       ) : (

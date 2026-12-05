@@ -8,16 +8,23 @@ export type DisplayPreferences = {
   directoryLanguage?: "en" | "es";
 };
 
-export function readAppLocation(hash: string): { view: ViewKey; community: string; tool?: string } {
+export type AppLocation = { view: ViewKey; community: string; tool?: string; sub?: string };
+
+export function readAppLocation(hash: string): AppLocation {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const candidate = params.get("view");
   const views: ViewKey[] = ["community", "directory", "opportunities", "explore", "referrals", "events", "learn", "tools", "support", "profile", "admin"];
   const view = views.find((item) => item === candidate) ?? "community";
   const requested = params.get("community");
   const community = requested === "berks-latino-chamber" || nationwideCommunities.some(c => c.id === requested) ? requested! : "sbra";
-  // A tool picked on the home wheel arrives as #view=tools&tool=<id>.
+  // An option picked on the home wheel arrives as #view=tools&tool=<id> or
+  // #view=<section>&sub=<tab inside it>.
+  const location: AppLocation = { view, community };
   const tool = view === "tools" ? params.get("tool") : null;
-  return tool ? { view, community, tool } : { view, community };
+  const sub = params.get("sub");
+  if (tool) location.tool = tool;
+  if (sub) location.sub = sub;
+  return location;
 }
 
 export const defaultDisplayPreferences: DisplayPreferences = {

@@ -119,11 +119,18 @@ export type LiveFeedProps = {
   onViewReferrals: () => void;
   onOpenTools: () => void;
   onOpenBusiness: (business: Business) => void;
+  /** A filter chosen on the home wheel, e.g. "Win". */
+  initialFilter?: string;
 };
 
 export function LiveFeed(props: LiveFeedProps) {
   const { posts, reactions, comments, currentMemberId } = props;
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const asFilter = (value?: string) => FILTERS.find((item) => item.key === value)?.key;
+  const [filter, setFilter] = useState<FilterKey>(asFilter(props.initialFilter) ?? "all");
+  useEffect(() => {
+    const next = asFilter(props.initialFilter);
+    if (next) setFilter(next);
+  }, [props.initialFilter]);
   const [saved, toggleSaved] = useStoredSet(SAVED_KEY);
   const [seen, markSeen] = useStoredSet(SEEN_KEY);
   const [story, setStory] = useState<number | null>(null);
