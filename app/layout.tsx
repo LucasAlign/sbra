@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Providers } from "./providers";
+import { TouchFeel } from "@/components/touch-feel";
 import "./globals.css";
 import "./member-experience.css";
 import "./theme-chrome.css";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         />
       </head>
       <body>
+        <TouchFeel />
         <Providers>{children}</Providers>
       </body>
     </html>
