@@ -4,6 +4,7 @@ import { Providers } from "./providers";
 import "./globals.css";
 import "./member-experience.css";
 import "./theme-chrome.css";
+import "./app-feel.css";
 
 export const metadata: Metadata = {
   title: "Collab — Your Community. A Wider Business Network.",
@@ -11,12 +12,23 @@ export const metadata: Metadata = {
     "Independent chambers and business organizations, connected through a shared network. Your community, your identity, and a wider world of connections.",
   icons: {
     icon: "/collab-logo.png",
-    apple: "/collab-logo.png"
-  }
+    apple: "/apple-touch-icon.png"
+  },
+  // Opened from the home screen, run full-screen with a dark status bar, like an app.
+  appleWebApp: {
+    capable: true,
+    title: "SBRA",
+    statusBarStyle: "black-translucent"
+  },
+  formatDetection: { telephone: false, email: false, address: false }
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000"
+  themeColor: "#000000",
+  colorScheme: "dark",
+  viewportFit: "cover",
+  width: "device-width",
+  initialScale: 1
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

@@ -1,0 +1,67 @@
+/*
+ * Make SBRA feel like a native app on phones and tablets: no text highlighting,
+ * no long-press callouts, no grey tap flash, no double-tap zoom, no rubber-band
+ * pull-to-refresh, and no zoom-in when a field is focused. Applies to touch
+ * screens only; desktop keeps normal browser behavior. Text fields and anything
+ * marked data-selectable stay selectable so people can still edit and copy.
+ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+
+  body {
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Fields and copyable content keep normal selection. */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"],
+  [data-selectable],
+  [data-selectable] * {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  /* Images and links can't be dragged out or long-pressed into a browser menu. */
+  img,
+  svg,
+  a {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* iOS zooms the page into any field with text under 16px; keep it put. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+
+  /* A pressed control dims slightly, the way native buttons respond. */
+  button:active:not(:disabled),
+  [role="button"]:active,
+  [role="tab"]:active,
+  a:active {
+    opacity: 0.82;
+  }
+
+  /* Sideways scrollers (chips, tabs, carousels) don't trigger browser back-swipe. */
+  * {
+    overscroll-behavior-x: contain;
+  }
+}
