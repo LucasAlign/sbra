@@ -2183,7 +2183,7 @@ export function SBRAApp() {
             onUpdateReferrals={setReferrals}
             persistEnabled={persistLocal}
             onResetData={resetDemoData}
-            initialTab={adminInitialTab ?? (members.some((member) => member.pending) ? "members" : "reports")}
+            initialTab={adminInitialTab ?? "today"}
           />
         )}
       </main>

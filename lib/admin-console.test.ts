@@ -102,3 +102,40 @@ test("moderation actions require a reason and append visible history", () => {
     { at: 50, actor: "Jordan", action: "hidden", reason: "Off-topic solicitation" }
   ]);
 });
+
+test("attention list puts approvals, open support, stale referrals and this week's events in order", async () => {
+  const { attentionItems, timeAgo, sectorFor, pct } = await import("./admin-console");
+  const now = Date.UTC(2026, 11, 5, 12);
+  const day = 86_400_000;
+  const items = attentionItems({
+    members: [{ id: "m1", name: "Dana", title: "Owner", businessId: "b1", pending: true }, { id: "m2", name: "Sam", title: "", businessId: "b1" }],
+    businessName: () => "Acme",
+    memberName: (id) => ({ m1: "Dana", m2: "Sam" })[id],
+    requests: [
+      { id: "r1", title: "Help", category: "Tools", status: "Open", createdAt: now - 2 * day, authorId: "m2" },
+      { id: "r2", title: "Done", category: "Tools", status: "Resolved" },
+      { id: "r3", title: "Working", category: "Tools", status: "In progress" }
+    ],
+    referrals: [
+      { id: "x1", kind: "lead", giverId: "m1", receiverId: "m2", need: "", status: "sent", createdAt: now - 9 * day },
+      { id: "x2", kind: "lead", giverId: "m1", receiverId: "m2", need: "", status: "sent", createdAt: now - 2 * day }
+    ] as Referral[],
+    events: [
+      { id: "e1", title: "Mingle", startsAt: now + 2 * day, capacity: 40 },
+      { id: "e2", title: "Later", startsAt: now + 20 * day },
+      { id: "e3", title: "Off", startsAt: now + day, status: "canceled" }
+    ] as CommunityEvent[],
+    going: () => 12,
+    now
+  });
+  assert.deepEqual(items.map((i) => `${i.kind}:${i.id}`), ["approval:m1", "support:r1", "referral:x1", "event:e1"]);
+  assert.equal(items[0].detail, "Owner · Acme");
+  assert.equal(items[1].detail, "Tools · Sam · 2 days ago");
+  assert.equal(items[2].detail, "No answer for 9 days");
+  assert.match(items[3].detail, /12 going of 40$/);
+  assert.equal(timeAgo(now - 90 * 60_000, now), "2 hours ago");
+  assert.equal(timeAgo(now - 30_000, now), "just now");
+  assert.equal(sectorFor("Hearing aids"), "Health & wellness");
+  assert.equal(sectorFor("Widgets"), "Other services");
+  assert.equal(pct(1, 3), 33);
+});
