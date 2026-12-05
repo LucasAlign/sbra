@@ -8,14 +8,16 @@ export type DisplayPreferences = {
   directoryLanguage?: "en" | "es";
 };
 
-export function readAppLocation(hash: string): { view: ViewKey; community: string } {
+export function readAppLocation(hash: string): { view: ViewKey; community: string; tool?: string } {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const candidate = params.get("view");
   const views: ViewKey[] = ["community", "directory", "opportunities", "explore", "referrals", "events", "learn", "tools", "support", "profile", "admin"];
   const view = views.find((item) => item === candidate) ?? "community";
   const requested = params.get("community");
   const community = requested === "berks-latino-chamber" || nationwideCommunities.some(c => c.id === requested) ? requested! : "sbra";
-  return { view, community };
+  // A tool picked on the home wheel arrives as #view=tools&tool=<id>.
+  const tool = view === "tools" ? params.get("tool") : null;
+  return tool ? { view, community, tool } : { view, community };
 }
 
 export const defaultDisplayPreferences: DisplayPreferences = {

@@ -49,7 +49,11 @@ export function LaunchShell({ children }: { children: ReactNode }) {
   return (
     <>
       {mode === "wheel" ? (
-        <LaunchWheel onLaunch={(category) => enterApp(category.view)} onAskGary={() => setGaryOpen(true)} />
+        <LaunchWheel
+          onLaunch={(category) => enterApp(category.view)}
+          onLaunchTool={(toolId) => enterApp(`tools&tool=${encodeURIComponent(toolId)}`)}
+          onAskGary={() => setGaryOpen(true)}
+        />
       ) : (
         <>
           {children}
