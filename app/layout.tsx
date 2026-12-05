@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description:
     "Independent chambers and business organizations, connected through a shared network. Your community, your identity, and a wider world of connections.",
   icons: {
-    icon: "/collab-logo.png",
+    icon: "/favicon-64.png",
     apple: "/apple-touch-icon.png"
   },
   // Opened from the home screen, run full-screen with a dark status bar, like an app.
