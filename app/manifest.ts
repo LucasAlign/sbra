@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 // Lets phones "Add to Home Screen" and open SBRA full-screen like an installed app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
