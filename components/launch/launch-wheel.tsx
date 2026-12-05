@@ -95,8 +95,8 @@ const RING_RADIUS = 0.37; // fraction of wheel size for a section's option ring
 const REACH = 0.42; // proximity falloff, fraction of wheel size
 const HOVER_INTENT_MS = 240; // how long the mouse rests on a section before its ring opens
 const LEAVE_GRACE_MS = 320; // how long the mouse can stray outside before the ring closes
-const SETTLE_MS = 640; // options ignore clicks until they've swirled into place
-const LONG_PRESS_MS = 480; // on touch, holding a section this long goes straight in
+const SETTLE_MS = 520; // options ignore clicks until they've swirled into place
+const LONG_PRESS_MS = 540; // on touch, holding a section this long goes straight in (matches the CSS fill)
 
 export function LaunchWheel({
   onLaunch,
@@ -117,6 +117,9 @@ export function LaunchWheel({
   const settleTimer = useRef(0);
   const pressTimer = useRef(0);
   const longPressed = useRef(false);
+  // How the last press started. iOS doesn't reliably say on the click event itself.
+  const lastPointer = useRef<"mouse" | "touch">("mouse");
+  const settledRef = useRef(false);
   const [pressing, setPressing] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -154,8 +157,10 @@ export function LaunchWheel({
     reset();
     setHovered(null);
     setSettled(false);
+    settledRef.current = false;
     setOpenKey(key);
     settleTimer.current = window.setTimeout(() => {
+      settledRef.current = true;
       setSettled(true);
       if (focusFirst) optionRefs.current[0]?.focus({ preventScroll: true });
     }, SETTLE_MS);
@@ -173,6 +178,7 @@ export function LaunchWheel({
     const index = launchCategories.findIndex((category) => category.key === openKey);
     setOpenKey(null);
     setSettled(false);
+    settledRef.current = false;
     setHovered(null);
     if (refocus && index >= 0) itemRefs.current[index]?.focus({ preventScroll: true });
   }
@@ -218,18 +224,19 @@ export function LaunchWheel({
 
   // Clicking a section: the open one (now in the middle) goes to its main page. A closed
   // one opens its ring on a touch screen or the keyboard, and goes straight in with a mouse.
-  const select = (category: LaunchCategory, viaPointer: "mouse" | "other") => {
+  const select = (category: LaunchCategory, via: "mouse" | "touch" | "keyboard") => {
     if (launching) return;
     if (openKey === category.key || !onLaunchTarget || !launchOptions[category.key]?.length) {
       zoomInto(category.key, () => onLaunch(category));
       return;
     }
-    if (viaPointer === "mouse") {
+    if (via === "mouse") {
       window.clearTimeout(hoverTimer.current);
       zoomInto(category.key, () => onLaunch(category));
       return;
     }
-    open(category.key, true);
+    // Keyboard users land on the first option; on touch nothing gets a focus ring.
+    open(category.key, via === "keyboard");
   };
 
   const shown = options.find((option) => option.id === hovered);
@@ -243,9 +250,13 @@ export function LaunchWheel({
       data-settled={settled || undefined}
       onPointerMove={(event) => !openKey && event.pointerType === "mouse" && track(event.clientX, event.clientY)}
       onPointerLeave={reset}
+      onPointerDownCapture={(event) => {
+        lastPointer.current = event.pointerType === "mouse" ? "mouse" : "touch";
+      }}
       onClick={(event) => {
-        // A click on the empty stage closes the ring.
-        if (openKey && !(event.target as HTMLElement).closest("button")) close();
+        // A tap on the empty stage closes the ring. Not while the options are still
+        // swirling in: a quick tap aimed at an option would otherwise close it.
+        if (openKey && settledRef.current && !(event.target as HTMLElement).closest("button")) close();
       }}
     >
       <div className={styles.spotlight} aria-hidden />
@@ -339,8 +350,8 @@ export function LaunchWheel({
                       longPressed.current = false;
                       return;
                     }
-                    const pointer = (event.nativeEvent as PointerEvent).pointerType;
-                    select(category, pointer === "mouse" ? "mouse" : "other");
+                    // A click with no pointer behind it (detail 0) came from Enter or Space.
+                    select(category, event.detail === 0 ? "keyboard" : lastPointer.current);
                   }}
                   aria-describedby={`launch-${category.key}`}
                 >
