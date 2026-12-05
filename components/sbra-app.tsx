@@ -763,6 +763,7 @@ export function SBRAApp() {
     const location = readAppLocation(window.location.hash);
     selectOrganization(location.community);
     setActiveView(location.view === "admin" && role !== "admin" ? "community" : location.view);
+    if (location.tool) setPendingToolId(location.tool);
     setClientReady(true);
   }, []);
 
@@ -771,6 +772,7 @@ export function SBRAApp() {
       const location = readAppLocation(window.location.hash);
       selectOrganization(location.community);
       setActiveView(location.view === "admin" && role !== "admin" ? "community" : location.view);
+      if (location.tool) setPendingToolId(location.tool);
     };
     window.addEventListener("popstate", restoreLocation);
     window.addEventListener("hashchange", restoreLocation);

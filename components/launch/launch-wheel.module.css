@@ -447,3 +447,309 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ Tools fan-out
+   Tapping Tools glides its disc to the center, the rest of the wheel steps back,
+   and the individual tools swirl out from behind it into a ring. */
+
+.item {
+  translate: 0 0;
+  transition: translate 620ms cubic-bezier(0.2, 0.8, 0.2, 1), scale 420ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 360ms ease;
+}
+
+.core,
+.rings {
+  transition: opacity 380ms ease, scale 520ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.stage[data-tools-open] .core {
+  opacity: 0;
+  scale: 0.7;
+}
+
+.stage[data-tools-open] .core .gary,
+.stage[data-tools-open] .core .askPill {
+  pointer-events: none;
+}
+
+.stage[data-tools-open] .rings {
+  opacity: 0.35;
+}
+
+.stage[data-tools-open] .item:not([data-tools]) {
+  filter: blur(6px) opacity(0);
+  scale: 0.55;
+  pointer-events: none;
+}
+
+.stage[data-tools-open] .item[data-tools] {
+  translate: calc(var(--size) * var(--dx)) calc(var(--size) * var(--dy));
+  z-index: 2;
+}
+
+.stage[data-tools-open] .item[data-tools] .disc {
+  transform: scale(1.2);
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, 0.8),
+    0 0 50px color-mix(in srgb, var(--accent) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.stage[data-tools-open] .item[data-tools] .ring {
+  animation: spin 6s linear infinite;
+}
+
+.stage[data-tools-open] .item[data-tools] .glyph {
+  color: var(--accent);
+  transform: rotate(-45deg);
+}
+
+.stage[data-tools-open] .item[data-tools] .label {
+  color: #fff;
+  transform: translateY(14px);
+}
+
+.stage[data-tools-open] .item[data-tools] .blurb {
+  display: none;
+}
+
+.stage[data-tools-open] .item[data-tools]:hover .disc,
+.stage[data-tools-open] .item[data-tools]:focus-visible .disc {
+  transform: scale(1.3) rotate(-90deg);
+}
+
+/* The ring of tools */
+.toolRing {
+  --t: clamp(46px, 9.4vmin, 74px);
+  --d: clamp(64px, 14vmin, 104px); /* the Tools disc, now in the middle */
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.toolOrbit {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 70px rgba(184, 26, 31, 0.08), 0 0 60px rgba(47, 143, 220, 0.05);
+  opacity: 0;
+  scale: 0.15;
+  transition: opacity 420ms ease, scale 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.toolOrbit::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(255, 59, 65, 0.65) 74%, rgba(255, 255, 255, 0.9) 76%, transparent 78% 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  animation: spin 5s linear infinite;
+}
+
+.stage[data-tools-open] .toolOrbit {
+  opacity: 1;
+  scale: 1;
+}
+
+.toolCaption {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--d) * 0.6 - 64px);
+  display: grid;
+  gap: 3px;
+  width: 44%;
+  margin: 0;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 300ms ease, transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.toolCaption b {
+  font-family: var(--font-display, "Fjalla One", sans-serif);
+  font-size: clamp(0.8rem, 2.2vmin, 1.05rem);
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.toolCaption span {
+  font-size: clamp(0.62rem, 1.6vmin, 0.76rem);
+  letter-spacing: 0.04em;
+  color: rgba(233, 237, 242, 0.55);
+}
+
+.stage[data-tools-open] .toolCaption {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 220ms;
+}
+
+.tool {
+  --a: calc(var(--i) * 30deg);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--t);
+  height: var(--t);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  /* Same function list open and closed, so the move interpolates along an arc. */
+  transform: translate(-50%, -50%) rotate(calc(var(--a) - 150deg)) translateY(0px) rotate(calc(150deg - var(--a))) scale(0.25);
+  transition:
+    transform 560ms cubic-bezier(0.5, 0, 0.75, 0),
+    opacity 300ms ease;
+  transition-delay: calc((11 - var(--i)) * 14ms);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage[data-tools-open] .tool {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--size) * -0.37)) rotate(calc(var(--a) * -1)) scale(1);
+  transition:
+    transform 820ms cubic-bezier(0.18, 0.9, 0.22, 1.12),
+    opacity 260ms ease;
+  transition-delay: calc(110ms + var(--i) * 38ms);
+}
+
+.tool:focus-visible {
+  outline: none;
+}
+
+.toolDisc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.16), transparent 46%),
+    radial-gradient(circle at 50% 60%, #1b1e23, #08090b 72%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 260ms ease;
+}
+
+.toolGlyph {
+  width: 44%;
+  height: 44%;
+  color: #dfe4ea;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+  transition: color 240ms ease, transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toolGlyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.toolLabel {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--font-display, "Fjalla One", sans-serif);
+  font-size: clamp(0.6rem, 1.55vmin, 0.78rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(233, 237, 242, 0.7);
+  transition: color 200ms ease, translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tool:hover .toolDisc,
+.tool:focus-visible .toolDisc {
+  transform: scale(1.3) rotate(-16deg);
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.75),
+    0 0 36px color-mix(in srgb, var(--accent) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.tool:hover .ring,
+.tool:focus-visible .ring {
+  transform: rotate(360deg);
+}
+
+.tool:hover .toolGlyph,
+.tool:focus-visible .toolGlyph {
+  color: var(--accent);
+  transform: rotate(376deg);
+}
+
+.tool:hover .toolLabel,
+.tool:focus-visible .toolLabel {
+  color: #fff;
+  translate: -50% 8px;
+}
+
+/* Launching a tool: it zooms out of the ring like a wheel section does. */
+.stage[data-launching] .toolOrbit,
+.stage[data-launching] .toolCaption,
+.stage[data-launching] .tool:not([data-active]) {
+  opacity: 0;
+  transition: opacity 300ms ease;
+  transition-delay: 0ms;
+}
+
+.tool[data-active] .toolDisc {
+  box-shadow: none;
+  transform: scale(14) rotate(-40deg);
+  opacity: 0;
+  transition: transform 560ms cubic-bezier(0.6, 0, 0.8, 0.4), opacity 560ms ease-in;
+}
+
+.tool[data-active] .toolLabel {
+  opacity: 0;
+}
+
+@media (max-width: 560px) {
+  .toolRing {
+    --t: clamp(40px, 11.5vw, 54px);
+    --d: clamp(58px, 17vw, 76px);
+  }
+
+  .toolLabel {
+    top: calc(100% + 4px);
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Labels already name each tool; the caption would crowd the ring on a phone. */
+  .toolCaption {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .core,
+  .rings,
+  .tool,
+  .stage[data-tools-open] .tool,
+  .toolOrbit,
+  .toolCaption {
+    transition: opacity 150ms ease;
+    transition-delay: 0ms;
+  }
+
+  .toolOrbit::after,
+  .stage[data-tools-open] .item[data-tools] .ring {
+    animation: none;
+  }
+}

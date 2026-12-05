@@ -75,3 +75,8 @@ test("support alerts route administrators to the support queue", () => {
   assert.deepEqual(supportAlertDestination("admin"), { view: "admin", adminTab: "support" });
   assert.deepEqual(supportAlertDestination("member"), { view: "support" });
 });
+
+test("a tool picked on the home wheel deep-links into that tool", () => {
+  assert.deepEqual(readAppLocation("#view=tools&tool=invoice-quote"), { view: "tools", community: "sbra", tool: "invoice-quote" });
+  assert.deepEqual(readAppLocation("#view=directory&tool=invoice-quote"), { view: "directory", community: "sbra" });
+});
