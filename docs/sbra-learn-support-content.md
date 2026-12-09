@@ -31,7 +31,7 @@ The official sitemap is the completeness boundary for articles. The visible News
 | News & Information | Article hub | https://www.sbrassociation.com/news | SBRA's public article index. It is paginated with a Show More control and is not a complete static inventory by itself. |
 | Member Presentations | Video hub | https://www.sbrassociation.com/member-presentations | SBRA describes these as Tuesday Tune Up and workshop videos by members for business and personal development. |
 | Tuesday Tune Up & Workshop Videos | Official Vimeo showcase | https://vimeo.com/showcase/10780783 | Destination linked by the SBRA Member Presentations page; individual video metadata is not rendered on the SBRA page. |
-| Small Business Resource Show | Podcast show | https://sbrashow.libsyn.com/ | SBRA-owned first-party archive. Actionable advice from entrepreneurs across marketing, sales, law, finance and business operations. |
+| Small Business Resource Show | Podcast show | https://sbrashow.libsyn.com/ | No longer opens (Dec 2026); the app links episodes to the Apple Podcasts listing below instead. Was the SBRA-owned first-party archive. Actionable advice from entrepreneurs across marketing, sales, law, finance and business operations. |
 | Small Business Resource Show | Apple Podcasts show | https://podcasts.apple.com/us/podcast/small-business-resource-show/id1450758164 | Apple listing linked from the SBRA homepage. It identifies SBRA as creator and reports 97 episodes from 2019–2021. |
 | Small Business Resource Show RSS | Podcast feed | https://sbrashow.libsyn.com/rss | Complete machine-readable archive and preferred metadata source: 97 titles, dates, episode URLs and durations; 96 summaries. |
 

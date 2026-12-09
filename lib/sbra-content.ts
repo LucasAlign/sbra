@@ -1,8 +1,21 @@
 export type SbraPodcastEpisode = {
+  /** Stable id from the episode's original slug. */
+  id: string;
   title: string;
   date: string;
   duration: string;
   url: string;
+};
+
+/**
+ * The show's Apple Podcasts listing. The old episode pages on sbrashow.libsyn.com no
+ * longer open, so episodes play from Apple instead: straight to the episode where we
+ * know its Apple id, otherwise the show page, which lists every episode.
+ */
+export const SBRA_PODCAST_SHOW_URL = "https://podcasts.apple.com/us/podcast/small-business-resource-show/id1450758164";
+const APPLE_EPISODE_IDS: Record<string, string> = {
+  "building-multi-generational-wealth-with-paul-marrella": "1000512047875",
+  "the-importance-of-having-strong-legal-representation-with-larry-miller": "1000439437056"
 };
 
 export type SbraArticle = {
@@ -135,10 +148,11 @@ const podcastRows: Array<[string, string, string, string]> = [
 ];
 
 export const sbraPodcastEpisodes: SbraPodcastEpisode[] = podcastRows.map(([title, date, duration, slug]) => ({
+  id: slug,
   title,
   date,
   duration,
-  url: `https://sbrashow.libsyn.com/${slug}`
+  url: APPLE_EPISODE_IDS[slug] ? `${SBRA_PODCAST_SHOW_URL}?i=${APPLE_EPISODE_IDS[slug]}` : SBRA_PODCAST_SHOW_URL
 }));
 
 const article = (title: string, topic: SbraArticle["topic"], path: string): SbraArticle => ({
