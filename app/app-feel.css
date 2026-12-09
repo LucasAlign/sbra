@@ -91,3 +91,12 @@ html[data-touch] [data-selectable] * {
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+/* On phones the Home + Ask Gary buttons float above the bottom nav, on the
+   right (about 236px up from the bottom edge). Leave room under the last
+   row of content so it can always be scrolled clear of them. */
+@media (max-width: 760px) {
+  .app-shell {
+    padding-bottom: calc(250px + env(safe-area-inset-bottom));
+  }
+}
