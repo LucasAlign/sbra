@@ -93,8 +93,7 @@ export const launchCategories: LaunchCategory[] = [
 const RADIUS = 0.39; // fraction of wheel size
 const RING_RADIUS = 0.37; // fraction of wheel size for a section's option ring
 const REACH = 0.42; // proximity falloff, fraction of wheel size
-const HOVER_INTENT_MS = 240; // how long the mouse rests on a section before its ring opens
-const LEAVE_GRACE_MS = 320; // how long the mouse can stray outside before the ring closes
+const DOUBLE_CLICK_MS = 500; // a second click this soon after opening a ring goes straight in
 const SETTLE_MS = 520; // options ignore clicks until they've swirled into place
 const LONG_PRESS_MS = 540; // on touch, holding a section this long goes straight in (matches the CSS fill)
 
@@ -112,14 +111,14 @@ export function LaunchWheel({
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const frame = useRef(0);
-  const hoverTimer = useRef(0);
-  const leaveTimer = useRef(0);
   const settleTimer = useRef(0);
   const pressTimer = useRef(0);
   const longPressed = useRef(false);
   // How the last press started. iOS doesn't reliably say on the click event itself.
   const lastPointer = useRef<"mouse" | "touch">("mouse");
   const settledRef = useRef(false);
+  // When the current ring opened, so a quick second click (a double-click) goes straight in.
+  const openedAt = useRef(0);
   const [pressing, setPressing] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -132,8 +131,6 @@ export function LaunchWheel({
   useEffect(
     () => () => {
       cancelAnimationFrame(frame.current);
-      window.clearTimeout(hoverTimer.current);
-      window.clearTimeout(leaveTimer.current);
       window.clearTimeout(settleTimer.current);
       window.clearTimeout(pressTimer.current);
     },
@@ -152,12 +149,12 @@ export function LaunchWheel({
 
   function open(key: string, focusFirst = false) {
     if (launching || !onLaunchTarget || !launchOptions[key]?.length) return;
-    window.clearTimeout(leaveTimer.current);
     window.clearTimeout(settleTimer.current);
     reset();
     setHovered(null);
     setSettled(false);
     settledRef.current = false;
+    openedAt.current = Date.now();
     setOpenKey(key);
     settleTimer.current = window.setTimeout(() => {
       settledRef.current = true;
@@ -172,8 +169,6 @@ export function LaunchWheel({
   }
 
   function close(refocus = false) {
-    window.clearTimeout(hoverTimer.current);
-    window.clearTimeout(leaveTimer.current);
     window.clearTimeout(settleTimer.current);
     const index = launchCategories.findIndex((category) => category.key === openKey);
     setOpenKey(null);
@@ -216,26 +211,21 @@ export function LaunchWheel({
 
   const zoomInto = (key: string, go: () => void) => {
     if (launching) return;
-    window.clearTimeout(leaveTimer.current);
     setLaunching(key);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(go, reduced ? 0 : 520);
   };
 
-  // Clicking a section: the open one (now in the middle) goes to its main page. A closed
-  // one opens its ring on a touch screen or the keyboard, and goes straight in with a mouse.
+  // Clicking a section: the open one (now in the middle) goes to its main page; a closed
+  // one opens its ring. Double-clicking goes straight to the page. Esc or a click on the
+  // empty stage closes the ring again.
   const select = (category: LaunchCategory, via: "mouse" | "touch" | "keyboard") => {
     if (launching) return;
     if (openKey === category.key || !onLaunchTarget || !launchOptions[category.key]?.length) {
       zoomInto(category.key, () => onLaunch(category));
       return;
     }
-    if (via === "mouse") {
-      window.clearTimeout(hoverTimer.current);
-      zoomInto(category.key, () => onLaunch(category));
-      return;
-    }
-    // Keyboard users land on the first option; on touch nothing gets a focus ring.
+    // Keyboard users land on the first option; mouse and touch don't get a focus ring.
     open(category.key, via === "keyboard");
   };
 
@@ -253,6 +243,12 @@ export function LaunchWheel({
       onPointerDownCapture={(event) => {
         lastPointer.current = event.pointerType === "mouse" ? "mouse" : "touch";
       }}
+      onDoubleClick={() => {
+        // The section moves to the middle after the first click, so the second click can land
+        // anywhere: catch the double-click here rather than on the section's button.
+        const category = launchCategories.find((c) => c.key === openKey);
+        if (category && !launching && Date.now() - openedAt.current < DOUBLE_CLICK_MS) zoomInto(category.key, () => onLaunch(category));
+      }}
       onClick={(event) => {
         // A tap on the empty stage closes the ring. Not while the options are still
         // swirling in: a quick tap aimed at an option would otherwise close it.
@@ -266,11 +262,6 @@ export function LaunchWheel({
         <div
           ref={wheelRef}
           className={styles.wheel}
-          onPointerEnter={() => window.clearTimeout(leaveTimer.current)}
-          onPointerLeave={(event) => {
-            window.clearTimeout(hoverTimer.current);
-            if (openKey && event.pointerType === "mouse") leaveTimer.current = window.setTimeout(() => close(), LEAVE_GRACE_MS);
-          }}
         >
           <div className={styles.rings} aria-hidden>
             <span />
@@ -317,15 +308,7 @@ export function LaunchWheel({
                     ["--dx" as string]: (-Math.cos(rad) * RADIUS).toFixed(4),
                     ["--dy" as string]: (-Math.sin(rad) * RADIUS).toFixed(4)
                   }}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType !== "mouse" || !hasRing || openKey) return;
-                    window.clearTimeout(hoverTimer.current);
-                    hoverTimer.current = window.setTimeout(() => open(category.key), HOVER_INTENT_MS);
-                  }}
-                  onPointerLeave={() => {
-                    window.clearTimeout(hoverTimer.current);
-                    endPress();
-                  }}
+                  onPointerLeave={endPress}
                   onPointerDown={(event) => {
                     // Touch: a tap opens the ring; press and hold goes straight to the section.
                     if (event.pointerType === "mouse" || launching || isOpen) return;
@@ -381,7 +364,7 @@ export function LaunchWheel({
               <span className={styles.orbit} aria-hidden />
               <p className={styles.caption} aria-live="polite">
                 <b>{shown ? shown.label : openCategory?.label ?? ""}</b>
-                <span>{shown ? shown.blurb : openCategory ? `Pick one, or tap ${openCategory.label} for everything` : ""}</span>
+                <span>{shown ? shown.blurb : openCategory ? `Pick one, or ${lastPointer.current === "touch" ? "tap" : "click"} ${openCategory.label} for everything` : ""}</span>
               </p>
               {/* Rendered for every section so the swirl has elements to animate both ways. */}
               {launchCategories.map((category) =>
