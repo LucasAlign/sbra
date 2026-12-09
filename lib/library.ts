@@ -30,6 +30,8 @@ export type LibraryItem = {
   url: string;
   /** 1 for the first episode; only for podcasts. */
   number: number;
+  /** Unique per item (several podcasts share the show's link). */
+  id: string;
 };
 
 // Checked in order: the first rule that matches wins ("Health Insurance" is money, not wellness).
@@ -65,17 +67,17 @@ export function splitEpisodeTitle(title: string) {
 
 function fromEpisode(e: SbraPodcastEpisode, i: number, all: SbraPodcastEpisode[]): LibraryItem {
   const { name, guest } = splitEpisodeTitle(e.title);
-  return { kind: "podcast", title: name, guest, note: "", topic: podcastTopic(e.title), archived: false, date: e.date, duration: e.duration, url: e.url, number: all.length - i };
+  return { kind: "podcast", title: name, guest, note: "", topic: podcastTopic(e.title), archived: false, date: e.date, duration: e.duration, url: e.url, number: all.length - i, id: `podcast:${e.id}` };
 }
 
 export const libraryItems: LibraryItem[] = [
   ...sbraPodcastEpisodes.map(fromEpisode),
   ...sbraArticles.map((a): LibraryItem => ({
     kind: "article", title: a.title, guest: "", note: "", topic: ARTICLE_TOPIC[a.topic],
-    archived: a.topic === "COVID-19 archive", date: "", duration: "", url: a.url, number: 0
+    archived: a.topic === "COVID-19 archive", date: "", duration: "", url: a.url, number: 0, id: `article:${a.url}`
   })),
   ...sbraVideoResources.map((v): LibraryItem => ({
-    kind: "video", title: v.title, guest: "", note: v.description, topic: null, archived: false, date: "", duration: "", url: v.url, number: 0
+    kind: "video", title: v.title, guest: "", note: v.description, topic: null, archived: false, date: "", duration: "", url: v.url, number: 0, id: `video:${v.url}`
   }))
 ];
 

@@ -14,8 +14,6 @@ const s = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWi
 const icons = {
   feed: <svg {...s}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 12.5h8M8 16h5" /></svg>,
   win: <svg {...s}><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7" /></svg>,
-  pitch: <svg {...s}><path d="M4 10v4h3l6 4V6L7 10z" /><path d="M16.5 9a4 4 0 0 1 0 6" /></svg>,
-  question: <svg {...s}><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5M12 17h.01" /></svg>,
   announce: <svg {...s}><path d="M6 8a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 14 6 8z" /><path d="M10 20a2.2 2.2 0 0 0 4 0" /></svg>,
   calendar: <svg {...s}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>,
   rsvp: <svg {...s}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>,
@@ -54,11 +52,9 @@ export const launchOptions: Record<string, LaunchOption[]> = {
   live: [
     { id: "feed", label: "Feed", blurb: "Everything from your community", accent: RED, icon: icons.feed, target: { view: "community" } },
     { id: "wins", label: "Wins", blurb: "Celebrate members' good news", accent: YELLOW, icon: icons.win, target: { view: "community", sub: "Win" } },
-    { id: "pitch", label: "The Pitch", blurb: "Members pitching what they do", accent: BLUE, icon: icons.pitch, target: { view: "community", sub: "The Pitch" } },
-    { id: "questions", label: "Questions", blurb: "Ask the community, help others", accent: RED, icon: icons.question, target: { view: "community", sub: "Question" } },
-    { id: "announcements", label: "News", blurb: "Announcements from SBRA", accent: YELLOW, icon: icons.announce, target: { view: "community", sub: "Announcement" } },
-    { id: "events", label: "Events", blurb: "Mingles, workshops & meetups", accent: BLUE, icon: icons.calendar, target: { view: "events" } },
-    { id: "rsvps", label: "My RSVPs", blurb: "Events you're going to", accent: RED, icon: icons.rsvp, target: { view: "events", sub: "mine" } }
+    { id: "announcements", label: "News", blurb: "Announcements from SBRA", accent: BLUE, icon: icons.announce, target: { view: "community", sub: "Announcement" } },
+    { id: "events", label: "Events", blurb: "Mingles, workshops & meetups", accent: RED, icon: icons.calendar, target: { view: "events" } },
+    { id: "rsvps", label: "My RSVPs", blurb: "Events you're going to", accent: YELLOW, icon: icons.rsvp, target: { view: "events", sub: "mine" } }
   ],
   directory: [
     { id: "members", label: "Members", blurb: "Find members & businesses", accent: BLUE, icon: icons.members, target: { view: "directory" } },

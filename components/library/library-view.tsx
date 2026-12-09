@@ -209,7 +209,7 @@ function Rows({ items }: { items: LibraryItem[] }) {
   return (
     <ul className={styles.rows}>
       {items.map((item) => (
-        <li key={item.url}>
+        <li key={item.id}>
           <a className={styles.row} href={item.url} target="_blank" rel="noreferrer" data-kind={item.kind}>
             <span className={styles.kind} aria-hidden>
               {item.kind === "podcast" ? Icon.play : item.kind === "article" ? Icon.doc : Icon.video}

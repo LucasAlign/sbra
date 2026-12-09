@@ -5,13 +5,15 @@ import { sbraArticles, sbraPodcastEpisodes, sbraSupportResources } from "./sbra-
 test("official SBRA learning catalog contains the complete public archives", () => {
   assert.equal(sbraPodcastEpisodes.length, 97);
   assert.equal(sbraArticles.length, 39);
-  assert.equal(new Set(sbraPodcastEpisodes.map((episode) => episode.url)).size, sbraPodcastEpisodes.length);
+  assert.equal(new Set(sbraPodcastEpisodes.map((episode) => episode.id)).size, sbraPodcastEpisodes.length);
   assert.equal(new Set(sbraArticles.map((article) => article.url)).size, sbraArticles.length);
 });
 
 test("learning and support links point to official SBRA properties", () => {
   for (const episode of sbraPodcastEpisodes) {
-    assert.equal(new URL(episode.url).hostname, "sbrashow.libsyn.com");
+    const url = new URL(episode.url);
+    assert.equal(url.hostname, "podcasts.apple.com");
+    assert.match(url.pathname, /\/id1450758164$/);
     assert.match(episode.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(episode.duration, /^\d{1,2}:\d{2}$/);
   }
