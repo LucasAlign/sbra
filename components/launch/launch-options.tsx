@@ -25,8 +25,6 @@ const icons = {
   podcast: <svg {...s}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" /></svg>,
   article: <svg {...s}><path d="M6.5 3.5h7l4 4v13h-11z" /><path d="M13.5 3.5v4h4M9 12h6M9 15.5h6" /></svg>,
   video: <svg {...s}><rect x="3.5" y="6" width="12" height="12" rx="2.5" /><path d="m15.5 10.5 5-3v9l-5-3" /></svg>,
-  shelf: <svg {...s}><path d="M4 20V4.5M8 20V4.5M4 4.5h4M11 20V6.5h3.6V20zM16.4 7.4l3.3-.9 3 12.6-3.3.9zM2.5 20h19" /></svg>,
-  help: <svg {...s}><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="m6 6 3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5" /></svg>
 };
 
 const TOOLS: [id: string, label: string, blurb: string][] = [
@@ -66,9 +64,7 @@ export const launchOptions: Record<string, LaunchOption[]> = {
   library: [
     { id: "podcasts", label: "Podcasts", blurb: "Episodes from SBRA", accent: RED, icon: icons.podcast, target: { view: "learn", sub: "podcast" } },
     { id: "articles", label: "Articles", blurb: "Guides & how-tos", accent: BLUE, icon: icons.article, target: { view: "learn", sub: "article" } },
-    { id: "videos", label: "Videos", blurb: "Recordings & walkthroughs", accent: YELLOW, icon: icons.video, target: { view: "learn", sub: "video" } },
-    { id: "everything", label: "Everything", blurb: "The whole library", accent: RED, icon: icons.shelf, target: { view: "learn", sub: "all" } },
-    { id: "help", label: "Help", blurb: "Programs & support", accent: BLUE, icon: icons.help, target: { view: "support" } }
+    { id: "videos", label: "Videos", blurb: "Recordings & walkthroughs", accent: YELLOW, icon: icons.video, target: { view: "learn", sub: "video" } }
   ],
   tools: TOOLS.map(([id, label, blurb], index) => ({
     id,
