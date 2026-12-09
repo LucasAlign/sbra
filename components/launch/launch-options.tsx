@@ -19,8 +19,6 @@ const icons = {
   rsvp: <svg {...s}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>,
   members: <svg {...s}><circle cx="9" cy="8" r="3.2" /><path d="M3 19a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5.5 5.5 0 0 1 3 5" /></svg>,
   referrals: <svg {...s}><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg>,
-  given: <svg {...s}><path d="M5 12h12M13 7l5 5-5 5" /><path d="M4 5v14" /></svg>,
-  received: <svg {...s}><path d="M19 12H7M11 7l-5 5 5 5" /><path d="M20 5v14" /></svg>,
   offer: <svg {...s}><path d="M3.5 12.5V4.5h8l9 9-8 8z" /><circle cx="8" cy="9" r="1.4" /></svg>,
   perk: <svg {...s}><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.4 6.9 19.1l1-5.6-4.1-4 5.7-.8z" /></svg>,
   shield: <svg {...s}><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>,
@@ -58,9 +56,7 @@ export const launchOptions: Record<string, LaunchOption[]> = {
   ],
   directory: [
     { id: "members", label: "Members", blurb: "Find members & businesses", accent: BLUE, icon: icons.members, target: { view: "directory" } },
-    { id: "referrals", label: "Referrals", blurb: "Every referral you're part of", accent: RED, icon: icons.referrals, target: { view: "referrals" } },
-    { id: "given", label: "Given", blurb: "Referrals you've sent", accent: YELLOW, icon: icons.given, target: { view: "referrals", sub: "sent" } },
-    { id: "received", label: "Received", blurb: "Referrals sent to you", accent: BLUE, icon: icons.received, target: { view: "referrals", sub: "received" } }
+    { id: "referrals", label: "Referrals", blurb: "Every referral you're part of", accent: RED, icon: icons.referrals, target: { view: "referrals" } }
   ],
   savings: [
     { id: "offers", label: "Offers", blurb: "Deals from local members", accent: YELLOW, icon: icons.offer, target: { view: "opportunities", sub: "offers" } },
