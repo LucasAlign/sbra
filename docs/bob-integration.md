@@ -21,3 +21,11 @@ From Collab's authenticated same-origin interface, call `/api/bob/me` and `/api/
 
 Error codes: ENTITLEMENT_REQUIRED (inactive/missing paid grant), QUOTA_EXCEEDED (402), MODEL_UNAVAILABLE (503), THREAD_BUSY (409), SBRA_MEMBERSHIP_REQUIRED (403). Existing work can be read in Bob when the paid grant lapses if Collab membership remains active. This adapter is separate from the existing Ask Gary route; it does not replace it or give Bob direct access to Collab's database.
 
+## Member pilot UI and directory excerpt
+
+Install the member page files in app/bob, components/bob-workspace.tsx and public/bob. The UI uses only same-origin /api/bob endpoints; no token or reference to the Bob service URL reaches browser code. Add a navigation link exposed for active SBRA membership when NEXT_PUBLIC_BOB_ENABLED=true (build-time feature flag). The route remains Auth.js authenticated and all compute remains separately entitlement gated.
+
+New member capability: text file attachments with bounded conversation context; explicit conversation deletion and text export; opt-in public research with clickable source citations; team, routines and activity controls. The proxy supports only the exact documented methods and paths, including file routes and conversation deletion. GET /api/bob/context/directory?q=... reads the existing authorized first SBRA directory page through the Collab network action, projects at most 15 matching business listings, and returns a clearly labeled excerpt. The member must explicitly attach this excerpt; it is not an autonomous data feed, comprehensive directory search or a CRM export. No broad DB credential or mutation permission is given to Bob.
+
+The backend's verified paid-roster reconciliation worker is an interim integration for the real paid source. It is separate from the browser and runs on a trusted billing host. See backend/subscription-runbook.md in bob2. Do not infer payment from active community membership. Complete the production Next.js build and authenticated staging journey before enabling navigation. The browser acceptance test uses a controlled Collab proxy and model fixture, not production Auth.js or live directory data.
+

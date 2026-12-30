@@ -5,6 +5,7 @@ import { requirePerson } from "@/lib/network/server";
 import { withActor } from "@/lib/db/context";
 import { communities, personCommunityMemberships } from "@/lib/db/network-schema";
 import { allowedMemberPath, callBobForMember } from "@/lib/bob/client";
+import { loadDirectory } from "@/app/network-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,8 +35,9 @@ async function readJsonBody(request: Request): Promise<string> {
 async function route(request: Request, context: RouteContext) {
   if (!isBackendEnabled()) return error(503, "LIVE_BACKEND_REQUIRED", "Bob is unavailable in seed/demo mode.");
   const { path } = await context.params;
+  const directoryContext = request.method === "GET" && path.join("/") === "context/directory";
   const allowed = allowedMemberPath(request.method, path);
-  if (!allowed) return error(404, "NOT_FOUND", "Unknown Bob member API route.");
+  if (!allowed && !directoryContext) return error(404, "NOT_FOUND", "Unknown Bob member API route.");
   if (request.method !== "GET") {
     const trustedOrigin = process.env.COLLAB_BOB_ORIGIN;
     if (!trustedOrigin || request.headers.get("origin") !== trustedOrigin) return error(403, "ORIGIN_REJECTED", "Invalid request origin.");
@@ -53,8 +55,25 @@ async function route(request: Request, context: RouteContext) {
         eq(personCommunityMemberships.status, "active"), eq(communities.status, "active"))).limit(1));
     if (!membership.length) return error(403, "SBRA_MEMBERSHIP_REQUIRED", "An active SBRA membership is required.");
 
+    // This is a bounded, member-requested snapshot of the exact existing
+    // directory surface, not arbitrary SQL, CRM, person data or admin access.
+    if (directoryContext) {
+      const access = await callBobForMember(person.id, "me", "GET", { signal: request.signal });
+      if (!access.ok) return error(502, "BOB_UNAVAILABLE", "Bob could not verify access.");
+      const entitlement = await access.json();
+      if (!entitlement.usage?.active) return error(403, "ENTITLEMENT_REQUIRED", "An active SBRA subscription is required.");
+      const directory = await loadDirectory("sbra");
+      const query = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase().slice(0,120);
+      const organizations = directory.organizations.filter(org => !query || [org.name,org.kind,org.description,org.serviceAreas,org.localOffer].some(v => String(v ?? "").toLowerCase().includes(query))).slice(0,15).map(org => ({
+        name: String(org.name).slice(0,120), kind: String(org.kind).slice(0,60), description: String(org.description ?? "").slice(0,180),
+        serviceAreas: String(org.serviceAreas ?? "").slice(0,100), localOffer: String(org.localOffer ?? "").slice(0,100)
+      }));
+      return Response.json({ organizations, scope: "First page of authorized SBRA member directory; at most 15 matching entries; not comprehensive.", capturedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     // Bob independently gates all AI work on a signed, currently active paid
     // entitlement. This route never creates or renews one from membership alone.
+    if (!allowed) return error(404, "NOT_FOUND", "Unknown Bob member API route.");
     const acceptsStream = request.headers.get("accept") === "text/event-stream" && /\/events$/.test(allowed);
     const bodyRequired = request.method === "PATCH" || (request.method === "POST" && !/\/(cancel|run)$/.test(allowed));
     let body: string | undefined;

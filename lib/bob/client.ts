@@ -44,8 +44,8 @@ export function allowedMemberPath(method: string, segments: string[]): string | 
   if (method === "GET" && /^(me|usage|agents|conversations|jobs|routines)$/.test(path)) return path;
   if (method === "POST" && /^(agents|conversations|routines)$/.test(path)) return path;
   if (method === "PATCH" && /^(agents|routines)\/[^/]+$/.test(path)) return path;
-  if ((method === "GET" || method === "POST") && /^(agents\/[^/]+\/memory|conversations\/[^/]+\/messages)$/.test(path)) return path;
-  if (method === "DELETE" && /^agents\/[^/]+\/memory\/[^/]+$/.test(path)) return path;
+  if ((method === "GET" || method === "POST") && /^(agents\/[^/]+\/memory|conversations\/[^/]+\/(messages|files))$/.test(path)) return path;
+  if (method === "DELETE" && /^(agents\/[^/]+\/memory\/[^/]+|conversations\/[^/]+(?:\/files\/[^/]+)?)$/.test(path)) return path;
   if (method === "GET" && /^jobs\/[^/]+(?:\/events)?$/.test(path)) return path;
   if (method === "POST" && /^(jobs\/[^/]+\/cancel|routines\/[^/]+\/run)$/.test(path)) return path;
   return null;
